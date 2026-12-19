@@ -1,32 +1,32 @@
 # رفع RECO MOTION على TestFlight بدون ماك
 
-الملف `.github/workflows/ios-testflight.yml` ببني تطبيق الآيفون على جهاز ماك من GitHub، وبرفعه على TestFlight.
+الملف `.github/workflows/ios-testflight.yml` ببني تطبيق الآيفون على جهاز ماك من GitHub عليه **macOS 27 و Xcode 27** (الجهاز اسمه `xcode-27`)، وبرفعه على TestFlight.
 كل اللي بدك تعمله مرة وحدة: تجهز 6 أسرار (secrets) من حساب Apple Developer وتحطهم بالريبو.
 
 > مهم: ملفات `.p8` و `.p12` و `.key` و `.mobileprovision` لا تحطها بمجلد المشروع ولا ترفعها على GitHub ولا تبعتها لحدا. مكانها الوحيد هو صفحة الـ Secrets بالريبو.
 
-## 1. اختار Bundle ID وسجله
+## 1. سجّل الـ Bundle ID
 
-الـ Bundle ID هو الاسم الداخلي للتطبيق عند Apple، وما بتقدر تغيره بعد أول رفع. مثال:
+الـ Bundle ID تبع التطبيق (الاسم الداخلي عند Apple، وما بتغير بعد أول رفع):
 
 ```
-com.YOURNAME.recomotion
+com.alhasan.recomotion
 ```
 
-بدّل `YOURNAME` باسمك أو اسم شركتك (حروف إنجليزي صغيرة بدون مسافات).
+هو نفسه محطوط بالمشروع لـ iOS، وهو كمان الـ applicationId تبع أندرويد.
 
 1. ادخل [developer.apple.com/account](https://developer.apple.com/account) > **Certificates, Identifiers & Profiles** > **Identifiers** > زر **+**.
 2. اختار **App IDs** ثم **App**.
-3. **Description:** `RECO MOTION`، و **Bundle ID:** اختار **Explicit** واكتب الـ Bundle ID تبعك.
+3. **Description:** `RECO MOTION`، و **Bundle ID:** اختار **Explicit** واكتب `com.alhasan.recomotion`.
 4. **Continue** ثم **Register**.
 
-ما في داعي تغير شي بالكود: الـ workflow بقرأ الـ Bundle ID من ملف الـ profile (الخطوة 5) وبحطه بالمشروع وقت البناء.
+الـ workflow بتأكد إن ملف الـ profile (الخطوة 5) معمول لـ `com.alhasan.recomotion`، وإذا لأ بوقف وبقلك.
 
 ## 2. اعمل التطبيق على App Store Connect
 
 1. ادخل [appstoreconnect.apple.com](https://appstoreconnect.apple.com) > **Apps** > زر **+** > **New App**.
 2. **Platforms:** iOS، **Name:** `RECO MOTION` (إذا الاسم محجوز جرب `RECO MOTION Video Editor`)، **Primary Language:** English أو Arabic.
-3. **Bundle ID:** اختار اللي سجلته بالخطوة 1، و **SKU:** أي نص مثل `reco-motion`.
+3. **Bundle ID:** اختار `com.alhasan.recomotion`، و **SKU:** أي نص مثل `reco-motion`.
 
 ## 3. مفتاح App Store Connect API (3 أسرار)
 
@@ -67,7 +67,7 @@ base64 -w0 dist.p12 > dist.p12.txt
 
 1. developer.apple.com > **Profiles** > زر **+**.
 2. تحت **Distribution** اختار **App Store Connect** > **Continue**.
-3. اختار الـ App ID تبع RECO MOTION، ثم الشهادة اللي عملتها بالخطوة 4.
+3. اختار الـ App ID تبع RECO MOTION (`com.alhasan.recomotion`)، ثم الشهادة اللي عملتها بالخطوة 4.
 4. الاسم: `RECO MOTION AppStore` > **Generate** > نزّل الملف.
 5. بـ Git Bash بنفس المجلد:
 

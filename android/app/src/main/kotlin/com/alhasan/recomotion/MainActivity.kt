@@ -1,4 +1,4 @@
-package com.kadr.kadr
+package com.alhasan.recomotion
 
 import io.flutter.embedding.android.FlutterActivity
 
