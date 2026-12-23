@@ -16,7 +16,7 @@ SETS={'google-play':dict(cap='captures/',out='google-play/{lang}',W=1080,H=1920,
 # the text is above it, top when the text is below it; cards: left, width, top of each.
 G={'google-play':dict(tl=(0,1195,1080,2250),hm=(0,125,1080,1345),ph=(140,800,92,590,-420),card=(70,940,690,660),low=1450),
    'iphone':dict(tl=(0,1470,1320,2766),hm=(0,170,1320,1690),ph=(110,860,128,620,-250),card=(70,940,800,830),low=1810),
-   'ipad':dict(tl=(0,1330,2064,2030),hm=(0,48,2064,1500),ph=(190,1060,56,560,-190),card=(80,1280,700,600),low=1390)}
+   'ipad':dict(tl=(0,905,1330,1440),hm=(0,60,2048,1640),ph=(190,1060,56,560,-190),card=(80,1280,700,600),low=1390)}
 K=SETS[KIND]; Q=G[KIND]; PX,PW,PR,UP,DOWN=Q['ph']; CX,CW,C1,C2=Q['card']; CAP=os.path.join(HERE,K['cap']); W,H=K['W'],K['H']; T=W*N; DY=H-1920; TMP=tempfile.mkdtemp(prefix='reco-shots-'); os.chdir(TMP)
 L={'ar':dict(dir='rtl',fs=100,h=['فيديوهاتك،<br>بلمستك أنت','لكل عنصر<br>مساره ولونه','قسّم المقطع<br>واحذف الزائد','أضف نصك<br>فوق الفيديو','صدّر واحفظ<br>في معرضك','مشاريعك تبقى<br>على جهازك'],
   s=['قص ونصوص وموسيقى في مكان واحد','الفيديو والصوت والموسيقى والنص أمامك','','وحدّد مدة ظهوره كما تريد','','التطبيق لا يجمع بياناتك'],shield=(862,45,912,95)),

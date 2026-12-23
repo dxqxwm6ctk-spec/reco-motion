@@ -13,7 +13,7 @@ permissions:
 jobs:
   export-test:
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
@@ -55,14 +55,15 @@ jobs:
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
 
+      # Builds the app again with the test inside, and the first launch is slow too.
       - name: Export on the simulator
-        timeout-minutes: 12
+        timeout-minutes: 30
         run: |
           set -euo pipefail
           xcrun simctl install "$UDID" build/ios/iphonesimulator/Runner.app
           xcrun simctl privacy "$UDID" grant photos-add com.alhasan.recomotion
           xcrun simctl privacy "$UDID" grant photos com.alhasan.recomotion
-          flutter test integration_test/export_test.dart -d "$UDID" --dart-define=MEDIA_DIR=/tmp/reco 2>&1 | tee shots/test.log
+          flutter test -v integration_test/export_test.dart -d "$UDID" --dart-define=MEDIA_DIR=/tmp/reco 2>&1 | tee shots/test.log
 
       # Shows a stuck permission prompt or a crash; the job log can be lost on a timeout.
       - name: Save the screen and app log
