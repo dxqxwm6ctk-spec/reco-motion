@@ -6,6 +6,8 @@
 	<false/>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>RECO MOTION uses your videos to build projects.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>RECO MOTION saves your exported videos to Photos.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>RECO MOTION can record new clips.</string>
 	<key>NSMicrophoneUsageDescription</key>

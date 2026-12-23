@@ -5,10 +5,12 @@ import 'package:video_player/video_player.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/project.dart';
+import '../services/exporter.dart';
 import '../services/project_store.dart';
 import '../theme.dart';
 import 'editor_controller.dart';
 import 'editor_toolbar.dart';
+import 'text_overlay.dart';
 import 'timeline.dart';
 
 /// The main editor: preview on top, multi-track timeline in the middle, tools at the bottom.
@@ -42,11 +44,41 @@ class _EditorScreenState extends State<EditorScreen> {
     super.dispose();
   }
 
-  void _comingSoon() {
+  Future<void> _export() async {
     final l = AppLocalizations.of(context);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(l.comingSoon), duration: const Duration(seconds: 1)));
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context, rootNavigator: true);
+    await c.pause();
+    if (!mounted) return;
+
+    final exporter = Exporter();
+    final progress = ValueNotifier<double>(0);
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _ExportDialog(progress: progress, onCancel: exporter.cancel),
+    );
+    String? message;
+    try {
+      await exporter.run(
+        c.project,
+        aspect: c.frameAspect,
+        resolution: _resolution,
+        onProgress: (v) => progress.value = v,
+      );
+      message = l.exportSaved;
+    } on ExportCancelled {
+      message = null;
+    } catch (e) {
+      debugPrint('Export failed: $e');
+      message = l.exportFailed;
+    }
+    navigator.pop();
+    if (message != null) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   Future<void> _addVideos() async {
@@ -113,7 +145,6 @@ class _EditorScreenState extends State<EditorScreen> {
                     onAddAudio: _addAudio,
                     onAddText: _addText,
                     onEditText: _editText,
-                    onAutoCaptions: _comingSoon,
                   ),
                 ),
                 EditorToolbar(
@@ -121,7 +152,6 @@ class _EditorScreenState extends State<EditorScreen> {
                   onSplit: _split,
                   onAddAudio: _addAudio,
                   onAddText: _addText,
-                  onComingSoon: _comingSoon,
                 ),
               ],
             );
@@ -166,7 +196,7 @@ class _EditorScreenState extends State<EditorScreen> {
             ),
             const Spacer(),
             FilledButton(
-              onPressed: _comingSoon,
+              onPressed: _ready && c.project.clips.isNotEmpty ? _export : null,
               style: FilledButton.styleFrom(
                 backgroundColor: KadrColors.accent,
                 foregroundColor: KadrColors.onAccent,
@@ -193,45 +223,32 @@ class _EditorScreenState extends State<EditorScreen> {
           alignment: Alignment.center,
           children: [
             if (video != null)
-              Center(
-                child: AspectRatio(
-                  aspectRatio: video.value.aspectRatio,
-                  child: VideoPlayer(video),
+              // The frame has the shape of the exported video; other clips are fitted inside it.
+              AspectRatio(
+                aspectRatio: c.frameAspect,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Center(
+                      child: AspectRatio(aspectRatio: video.value.aspectRatio, child: VideoPlayer(video)),
+                    ),
+                    IgnorePointer(
+                      child: CustomPaint(
+                        painter: TextOverlayPainter(
+                          texts: [for (final t in c.visibleTexts) t.text],
+                          captions: [for (final t in c.visibleCaptions) t.text],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               )
             else if (_ready && c.project.clips.isEmpty)
               Text(l.addVideoToStart, style: const TextStyle(color: KadrColors.textSecondary))
             else if (!_ready)
               const CircularProgressIndicator(color: KadrColors.accent),
-            Positioned.fill(
-              child: IgnorePointer(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 24),
-                  child: Column(
-                    children: [
-                      for (final t in c.visibleTexts) _overlayText(t.text, 22),
-                      const Spacer(),
-                      for (final t in c.visibleCaptions) _overlayText(t.text, 17),
-                    ],
-                  ),
-                ),
-              ),
-            ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _overlayText(String text, double size) {
-    return Text(
-      text,
-      textAlign: TextAlign.center,
-      style: TextStyle(
-        fontSize: size,
-        fontWeight: FontWeight.w700,
-        color: Colors.white,
-        shadows: const [Shadow(color: Colors.black54, blurRadius: 4, offset: Offset(0, 1))],
       ),
     );
   }
@@ -286,6 +303,38 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 }
 
+/// Progress and a cancel button while the video is exported.
+class _ExportDialog extends StatelessWidget {
+  const _ExportDialog({required this.progress, required this.onCancel});
+
+  final ValueNotifier<double> progress;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return PopScope(
+      canPop: false,
+      child: AlertDialog(
+        backgroundColor: KadrColors.surface,
+        title: Text(l.exporting, style: const TextStyle(fontSize: 17)),
+        content: ValueListenableBuilder<double>(
+          valueListenable: progress,
+          builder: (_, v, _) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              LinearProgressIndicator(value: v > 0 ? v : null, color: KadrColors.accent),
+              const SizedBox(height: 10),
+              Text('${(v * 100).round()}%'),
+            ],
+          ),
+        ),
+        actions: [TextButton(onPressed: onCancel, child: Text(l.cancel))],
+      ),
+    );
+  }
+}
+
 class _TextEditResult {
   _TextEditResult({this.item, this.delete = false});
 
@@ -304,7 +353,8 @@ class _TextEditSheet extends StatefulWidget {
 }
 
 class _TextEditSheetState extends State<_TextEditSheet> {
-  late final TextEditingController _text = TextEditingController(text: widget.item.text);
+  late final TextEditingController _text = TextEditingController(text: widget.item.text)
+    ..selection = TextSelection(baseOffset: 0, extentOffset: widget.item.text.length);
   late double _duration = widget.item.duration;
 
   @override

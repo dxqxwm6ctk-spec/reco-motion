@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_ar.dart';
@@ -78,7 +78,8 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegates.
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -86,7 +87,9 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        ...GlobalMaterialLocalizations.delegates,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -101,95 +104,17 @@ abstract class AppLocalizations {
   /// **'RECO MOTION'**
   String get appName;
 
-  /// No description provided for @tabEdit.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit'**
-  String get tabEdit;
-
-  /// No description provided for @tabTemplates.
-  ///
-  /// In en, this message translates to:
-  /// **'Templates'**
-  String get tabTemplates;
-
-  /// No description provided for @tabInbox.
-  ///
-  /// In en, this message translates to:
-  /// **'Inbox'**
-  String get tabInbox;
-
-  /// No description provided for @tabMe.
-  ///
-  /// In en, this message translates to:
-  /// **'Me'**
-  String get tabMe;
-
-  /// No description provided for @comingSoon.
-  ///
-  /// In en, this message translates to:
-  /// **'Coming soon'**
-  String get comingSoon;
-
   /// No description provided for @importing.
   ///
   /// In en, this message translates to:
   /// **'Importing videos…'**
   String get importing;
 
-  /// No description provided for @pro.
-  ///
-  /// In en, this message translates to:
-  /// **'PRO'**
-  String get pro;
-
-  /// No description provided for @settings.
-  ///
-  /// In en, this message translates to:
-  /// **'Settings'**
-  String get settings;
-
   /// No description provided for @newProject.
   ///
   /// In en, this message translates to:
   /// **'New project'**
   String get newProject;
-
-  /// No description provided for @autoCut.
-  ///
-  /// In en, this message translates to:
-  /// **'Auto cut'**
-  String get autoCut;
-
-  /// No description provided for @autoCaptions.
-  ///
-  /// In en, this message translates to:
-  /// **'Auto captions'**
-  String get autoCaptions;
-
-  /// No description provided for @textToVideo.
-  ///
-  /// In en, this message translates to:
-  /// **'Text to video'**
-  String get textToVideo;
-
-  /// No description provided for @beatSync.
-  ///
-  /// In en, this message translates to:
-  /// **'Beat sync'**
-  String get beatSync;
-
-  /// No description provided for @removeBg.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove BG'**
-  String get removeBg;
-
-  /// No description provided for @cleanAudio.
-  ///
-  /// In en, this message translates to:
-  /// **'Clean audio'**
-  String get cleanAudio;
 
   /// No description provided for @projects.
   ///
@@ -287,18 +212,6 @@ abstract class AppLocalizations {
   /// **'Split'**
   String get split;
 
-  /// No description provided for @speed.
-  ///
-  /// In en, this message translates to:
-  /// **'Speed'**
-  String get speed;
-
-  /// No description provided for @animate.
-  ///
-  /// In en, this message translates to:
-  /// **'Animate'**
-  String get animate;
-
   /// No description provided for @music.
   ///
   /// In en, this message translates to:
@@ -311,35 +224,11 @@ abstract class AppLocalizations {
   /// **'Voiceover'**
   String get voiceover;
 
-  /// No description provided for @captions.
-  ///
-  /// In en, this message translates to:
-  /// **'Captions'**
-  String get captions;
-
-  /// No description provided for @effects.
-  ///
-  /// In en, this message translates to:
-  /// **'Effects'**
-  String get effects;
-
-  /// No description provided for @filters.
-  ///
-  /// In en, this message translates to:
-  /// **'Filters'**
-  String get filters;
-
   /// No description provided for @edit.
   ///
   /// In en, this message translates to:
   /// **'Edit'**
   String get edit;
-
-  /// No description provided for @cover.
-  ///
-  /// In en, this message translates to:
-  /// **'Cover'**
-  String get cover;
 
   /// No description provided for @addMedia.
   ///
@@ -383,12 +272,6 @@ abstract class AppLocalizations {
   /// **'Text track'**
   String get textTrack;
 
-  /// No description provided for @captionsTrack.
-  ///
-  /// In en, this message translates to:
-  /// **'Captions track'**
-  String get captionsTrack;
-
   /// No description provided for @cannotSplit.
   ///
   /// In en, this message translates to:
@@ -400,6 +283,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your Vision. Your Motion.'**
   String get tagline;
+
+  /// No description provided for @exporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Exporting…'**
+  String get exporting;
+
+  /// No description provided for @exportSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to your gallery.'**
+  String get exportSaved;
+
+  /// No description provided for @exportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The video could not be exported.'**
+  String get exportFailed;
+
+  /// No description provided for @cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
 }
 
 class _AppLocalizationsDelegate

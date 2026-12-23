@@ -13,49 +13,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appName => 'RECO MOTION';
 
   @override
-  String get tabEdit => 'Edit';
-
-  @override
-  String get tabTemplates => 'Templates';
-
-  @override
-  String get tabInbox => 'Inbox';
-
-  @override
-  String get tabMe => 'Me';
-
-  @override
-  String get comingSoon => 'Coming soon';
-
-  @override
   String get importing => 'Importing videos…';
 
   @override
-  String get pro => 'PRO';
-
-  @override
-  String get settings => 'Settings';
-
-  @override
   String get newProject => 'New project';
-
-  @override
-  String get autoCut => 'Auto cut';
-
-  @override
-  String get autoCaptions => 'Auto captions';
-
-  @override
-  String get textToVideo => 'Text to video';
-
-  @override
-  String get beatSync => 'Beat sync';
-
-  @override
-  String get removeBg => 'Remove BG';
-
-  @override
-  String get cleanAudio => 'Clean audio';
 
   @override
   String get projects => 'Projects';
@@ -106,31 +67,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get split => 'Split';
 
   @override
-  String get speed => 'Speed';
-
-  @override
-  String get animate => 'Animate';
-
-  @override
   String get music => 'Music';
 
   @override
   String get voiceover => 'Voiceover';
 
   @override
-  String get captions => 'Captions';
-
-  @override
-  String get effects => 'Effects';
-
-  @override
-  String get filters => 'Filters';
-
-  @override
   String get edit => 'Edit';
-
-  @override
-  String get cover => 'Cover';
 
   @override
   String get addMedia => 'Add media';
@@ -154,11 +97,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textTrack => 'Text track';
 
   @override
-  String get captionsTrack => 'Captions track';
-
-  @override
   String get cannotSplit => 'Move the playhead inside a clip to split it.';
 
   @override
   String get tagline => 'Your Vision. Your Motion.';
+
+  @override
+  String get exporting => 'Exporting…';
+
+  @override
+  String get exportSaved => 'Saved to your gallery.';
+
+  @override
+  String get exportFailed => 'The video could not be exported.';
+
+  @override
+  String get cancel => 'Cancel';
 }

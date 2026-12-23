@@ -3,7 +3,7 @@
 Your Vision. Your Motion.
 
 Android + iOS. Dark + lavender design, Arabic (Modern Standard) and English with right-to-left layout.
-Built with Flutter 3.50 (Dart 3.14). Checked with `flutter analyze` (no issues) and `flutter test` (model tests pass). Not yet run on a phone.
+Built with Flutter 3.50 (Dart 3.14). Checked with `flutter analyze` (no issues) and `flutter test` (model tests pass). Tested on an Android emulator; not yet run on a real phone.
 
 ## Run it on Windows (Android)
 1. Install Flutter for Windows and Android Studio (with an Android emulator), then run `flutter doctor` until Android shows a green tick.
@@ -23,14 +23,20 @@ Local iOS builds need a Mac with Xcode: `flutter pub get`, then `cd ios && pod i
 - Home: new project from the gallery (several videos at once), project grid with thumbnails, long press to delete. Projects are saved on the device.
 - Editor: preview (tap to play or pause), time, undo and redo.
 - Multi-track timeline: video (frame strips), voiceover, music, text, captions. Fixed centre playhead, one finger to scrub, two fingers to zoom, tap a clip to select it, "+" to add more videos.
+- Export: 720p to 4K MP4 with clips, sound, music and text, saved to the gallery. Media3 Transformer on Android (`VideoExporter.kt`), AVFoundation on iOS (`VideoExporter.swift`).
 - Tools: split at playhead, delete clip, add music or voiceover from files (played in sync), add and edit text (shown on the preview).
 
-## Not built yet (shows "Coming soon")
-Export, auto captions, auto cut, beat sync, effects, filters, speed, voice recording, real audio waveforms.
+## Not built yet
+Auto captions, auto cut, beat sync, effects, filters, speed, voice recording, real audio waveforms. These are not shown in the app.
+
+## Export test on a device
+`flutter test integration_test --dart-define=MEDIA_DIR=<folder>`: see the top of `integration_test/export_test.dart`. The `iOS check` workflow runs it on an iPhone simulator.
+
+## Android release
+Create an upload key, then `android/key.properties` with `storeFile`, `storePassword`, `keyAlias` and `keyPassword` (never committed), then `flutter build appbundle`.
 
 ## Packages
 video_player (playback), just_audio (music and voiceover), image_picker (videos from the gallery), file_picker (audio files), fc_native_video_thumbnail (timeline frames), path_provider, uuid, intl, flutter_localizations.
-For export later, the plan is ffmpeg_kit_flutter_new (the maintained fork; the original ffmpeg_kit was retired).
 
 ## Folders
 - `lib/main.dart` app start
@@ -38,6 +44,6 @@ For export later, the plan is ffmpeg_kit_flutter_new (the maintained fork; the o
 - `lib/l10n` Arabic and English text (`app_ar.arb`, `app_en.arb`)
 - `lib/models` project data
 - `lib/services` saving projects, media files, thumbnails
-- `lib/screens` tab bar and home
+- `lib/screens` home
 - `lib/editor` editor screen, playback controller, timeline, toolbar
 - `test` model tests

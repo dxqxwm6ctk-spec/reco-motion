@@ -20,7 +20,6 @@ class Timeline extends StatefulWidget {
     required this.onAddAudio,
     required this.onAddText,
     required this.onEditText,
-    required this.onAutoCaptions,
   });
 
   final EditorController controller;
@@ -28,7 +27,6 @@ class Timeline extends StatefulWidget {
   final void Function(AudioKind kind) onAddAudio;
   final VoidCallback onAddText;
   final void Function(TextItem item) onEditText;
-  final VoidCallback onAutoCaptions;
 
   @override
   State<Timeline> createState() => _TimelineState();
@@ -86,7 +84,7 @@ class _TimelineState extends State<Timeline> {
                       _row(16, laneWidth, const SizedBox.shrink(),
                           _Ruler(offset: offset, pps: pps, duration: c.duration)),
                       const SizedBox(height: 6),
-                      _row(56, laneWidth, _CoverHeader(clip: c.project.clips.firstOrNull, label: l.cover),
+                      _row(56, laneWidth, _CoverHeader(clip: c.project.clips.firstOrNull),
                           _VideoLane(controller: c, offset: offset, pps: pps, onAdd: widget.onAddVideo, addLabel: l.addMedia)),
                       const SizedBox(height: 6),
                       _row(34, laneWidth, _TrackHeader(icon: Icons.mic, color: KadrColors.voiceStroke, label: l.voiceoverTrack),
@@ -108,19 +106,6 @@ class _TimelineState extends State<Timeline> {
                             emptyLabel: l.addText,
                             onEmptyTap: widget.onAddText,
                             onItemTap: widget.onEditText,
-                          )),
-                      const SizedBox(height: 6),
-                      _row(26, laneWidth, _TrackHeader(icon: Icons.closed_caption_outlined, color: KadrColors.caption, label: l.captionsTrack),
-                          _ItemLane(
-                            items: c.project.captions,
-                            offset: offset,
-                            pps: pps,
-                            fill: KadrColors.caption,
-                            ink: KadrColors.onCaption,
-                            fontSize: 10,
-                            emptyLabel: l.autoCaptions,
-                            onEmptyTap: widget.onAutoCaptions,
-                            onItemTap: (_) {},
                           )),
                     ],
                   ),
@@ -186,10 +171,9 @@ class _TrackHeader extends StatelessWidget {
 }
 
 class _CoverHeader extends StatelessWidget {
-  const _CoverHeader({required this.clip, required this.label});
+  const _CoverHeader({required this.clip});
 
   final VideoClip? clip;
-  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -201,14 +185,7 @@ class _CoverHeader extends StatelessWidget {
           const ColoredBox(color: KadrColors.surface),
           if (clip != null)
             Opacity(opacity: 0.45, child: _Frame(fileName: clip!.fileName, seconds: clip!.sourceStart + 0.2)),
-          Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.edit, size: 14, color: KadrColors.text),
-              const SizedBox(height: 2),
-              Text(label, style: const TextStyle(fontSize: 9, color: KadrColors.text)),
-            ],
-          ),
+          const Icon(Icons.movie_outlined, size: 18, color: KadrColors.text),
         ],
       ),
     );

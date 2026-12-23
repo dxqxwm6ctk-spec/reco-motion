@@ -1,0 +1,58 @@
+# Runs the export test on an iPhone simulator. Needs no secrets.
+name: iOS check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "feat/**"]
+    paths: ["lib/**", "ios/**", "integration_test/**", "pubspec.*", ".github/workflows/ios-check.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  export-test:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: '3.50.3'
+          cache: true
+      - run: flutter pub get
+      - run: flutter test
+
+      - name: Make test clips
+        run: |
+          set -euo pipefail
+          command -v ffmpeg > /dev/null || brew install ffmpeg
+          mkdir -p /tmp/reco && cd /tmp/reco
+          ffmpeg -v error -y -f lavfi -i color=red:s=720x1280:r=30:d=3 -f lavfi -i sine=440:d=3 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest a.mp4
+          ffmpeg -v error -y -f lavfi -i color=blue:s=1280x720:r=30:d=3 -c:v libx264 -pix_fmt yuv420p b.mp4
+          ffmpeg -v error -y -f lavfi -i sine=880:d=10 -c:a aac m.m4a
+
+      - name: Export on a simulator
+        run: |
+          set -euo pipefail
+          UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for r,l in json.load(sys.stdin)["devices"].items() if "iOS" in r for d in l if d["name"].startswith("iPhone")))')
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          flutter build ios --simulator --debug
+          xcrun simctl install "$UDID" build/ios/iphonesimulator/Runner.app
+          xcrun simctl privacy "$UDID" grant photos-add com.alhasan.recomotion
+          xcrun simctl privacy "$UDID" grant photos com.alhasan.recomotion
+          flutter test integration_test -d "$UDID" --dart-define=MEDIA_DIR=/tmp/reco
+          OUT=$(find "$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/Media/DCIM" -iname '*.mp4' | head -n 1)
+          ffprobe -v error -show_entries stream=codec_name,width,height,duration "$OUT"
+          mkdir -p shots
+          for t in 0.5 2.2 3; do ffmpeg -v error -y -ss $t -i "$OUT" -frames:v 1 shots/$t.png; done
+          cp "$OUT" shots/export.mp4
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: export-check
+          path: shots
+          retention-days: 7

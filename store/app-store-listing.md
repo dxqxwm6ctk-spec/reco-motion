@@ -32,6 +32,7 @@ What you can do:
 • Add text on top of your video
 • Add music and voiceover from your files
 • Undo and redo any step
+• Export in up to 4K and save to your gallery
 • Use the app in English or Arabic
 
 Your projects stay on your device. RECO MOTION does not collect your data and has no ads or tracking.
@@ -59,6 +60,7 @@ RECO MOTION محرر فيديو مبني حول خط زمني واضح وملو�
 • إضافة نص فوق الفيديو
 • إضافة الموسيقى والتعليق الصوتي من ملفاتك
 • التراجع عن أي خطوة وإعادتها
+• التصدير بدقة تصل إلى 4K والحفظ في معرض الصور
 • استخدام التطبيق بالعربية أو الإنجليزية
 
 مشاريعك تبقى على جهازك. لا يجمع RECO MOTION بياناتك، ولا يحتوي على إعلانات أو تتبّع.

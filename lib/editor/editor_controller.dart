@@ -51,6 +51,13 @@ class EditorController extends ChangeNotifier {
     return (c != null && c.value.isInitialized) ? c : null;
   }
 
+  /// Shape (width / height) of the finished video: the shape of the first clip.
+  double get frameAspect {
+    final first = _project.clips.firstOrNull;
+    final v = first == null ? null : _videos[first.fileName]?.value;
+    return v != null && v.isInitialized ? v.aspectRatio : 9 / 16;
+  }
+
   VideoClip? get selectedClip {
     for (final c in _project.clips) {
       if (c.id == selectedClipId) return c;

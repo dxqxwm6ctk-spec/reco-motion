@@ -24,13 +24,6 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   bool _importing = false;
 
-  void _comingSoon() {
-    final l = AppLocalizations.of(context);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(l.comingSoon), duration: const Duration(seconds: 1)));
-  }
-
   Future<void> _newProject() async {
     final l = AppLocalizations.of(context);
     final files = await ImagePicker().pickMultiVideo();
@@ -74,86 +67,87 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
 
-    return Stack(
-      children: [
-        SafeArea(
-          child: ListenableBuilder(
-            listenable: widget.store,
-            builder: (context, _) {
-              final projects = widget.store.projects;
-              return CustomScrollView(
-                slivers: [
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    sliver: SliverList.list(
-                      children: [
-                        _header(l),
-                        const SizedBox(height: 18),
-                        _newProjectCard(l),
-                        const SizedBox(height: 18),
-                        _quickTools(l),
-                        const SizedBox(height: 18),
-                        Row(
-                          children: [
-                            Text(l.projects, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-                            const SizedBox(width: 4),
-                            Text('(${projects.length})', style: const TextStyle(fontSize: 13, color: KadrColors.textSecondary)),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        if (projects.isEmpty)
-                          SizedBox(
-                            height: 120,
-                            child: Center(
-                              child: Text(l.noProjects, style: const TextStyle(color: KadrColors.textSecondary)),
-                            ),
+    return Scaffold(
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          SafeArea(
+            child: ListenableBuilder(
+              listenable: widget.store,
+              builder: (context, _) {
+                final projects = widget.store.projects;
+                return CustomScrollView(
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      sliver: SliverList.list(
+                        children: [
+                          _header(l),
+                          const SizedBox(height: 18),
+                          _newProjectCard(l),
+                          const SizedBox(height: 18),
+                          Row(
+                            children: [
+                              Text(l.projects, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                              const SizedBox(width: 4),
+                              Text('(${projects.length})', style: const TextStyle(fontSize: 13, color: KadrColors.textSecondary)),
+                            ],
                           ),
+                          const SizedBox(height: 12),
+                          if (projects.isEmpty)
+                            SizedBox(
+                              height: 120,
+                              child: Center(
+                                child: Text(l.noProjects, style: const TextStyle(color: KadrColors.textSecondary)),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                      sliver: SliverGrid.builder(
+                        itemCount: projects.length,
+                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 3,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 12,
+                          childAspectRatio: 0.62,
+                        ),
+                        itemBuilder: (context, i) => _ProjectCard(
+                          project: projects[i],
+                          onTap: () => _open(projects[i]),
+                          onLongPress: () => _confirmDelete(projects[i]),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+          if (_importing)
+            Positioned.fill(
+              child: ColoredBox(
+                color: Colors.black.withValues(alpha: 0.55),
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(color: KadrColors.surface, borderRadius: BorderRadius.circular(18)),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const CircularProgressIndicator(color: KadrColors.accent),
+                        const SizedBox(height: 12),
+                        Text(l.importing),
                       ],
                     ),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                    sliver: SliverGrid.builder(
-                      itemCount: projects.length,
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 3,
-                        crossAxisSpacing: 8,
-                        mainAxisSpacing: 12,
-                        childAspectRatio: 0.62,
-                      ),
-                      itemBuilder: (context, i) => _ProjectCard(
-                        project: projects[i],
-                        onTap: () => _open(projects[i]),
-                        onLongPress: () => _confirmDelete(projects[i]),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-        if (_importing)
-          Positioned.fill(
-            child: ColoredBox(
-              color: Colors.black.withValues(alpha: 0.55),
-              child: Center(
-                child: Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(color: KadrColors.surface, borderRadius: BorderRadius.circular(18)),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const CircularProgressIndicator(color: KadrColors.accent),
-                      const SizedBox(height: 12),
-                      Text(l.importing),
-                    ],
                   ),
                 ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -170,13 +164,6 @@ class _HomeScreenState extends State<HomeScreen> {
             Text(l.tagline, style: const TextStyle(fontSize: 10, color: KadrColors.textSecondary)),
           ],
         ),
-        const Spacer(),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(color: KadrColors.accent, borderRadius: BorderRadius.circular(14)),
-          child: Text(l.pro, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: KadrColors.onAccent)),
-        ),
-        IconButton(tooltip: l.settings, onPressed: _comingSoon, icon: const Icon(Icons.settings_outlined)),
       ],
     );
   }
@@ -203,33 +190,6 @@ class _HomeScreenState extends State<HomeScreen> {
               Text(l.newProject, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _quickTools(AppLocalizations l) {
-    final tools = [
-      (l.autoCut, Icons.content_cut),
-      (l.autoCaptions, Icons.closed_caption_outlined),
-      (l.textToVideo, Icons.auto_awesome_motion_outlined),
-      (l.beatSync, Icons.graphic_eq),
-      (l.removeBg, Icons.person_remove_alt_1_outlined),
-      (l.cleanAudio, Icons.multitrack_audio),
-    ];
-    return SizedBox(
-      height: 92,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        clipBehavior: Clip.none,
-        itemCount: tools.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 2),
-        itemBuilder: (_, i) => ToolButton(
-          label: tools[i].$1,
-          icon: tools[i].$2,
-          color: KadrColors.accent,
-          boxed: true,
-          onTap: _comingSoon,
         ),
       ),
     );
@@ -262,9 +222,7 @@ class _ProjectCard extends StatelessWidget {
                   if (first != null)
                     FutureBuilder<File?>(
                       future: Thumbnails.frame(first.fileName, first.sourceStart + 0.5, size: 240),
-                      builder: (context, snap) => snap.data == null
-                          ? const SizedBox.shrink()
-                          : Image.file(snap.data!, fit: BoxFit.cover),
+                      builder: (context, snap) => snap.data == null ? const SizedBox.shrink() : Image.file(snap.data!, fit: BoxFit.cover),
                     ),
                   PositionedDirectional(
                     start: 6,

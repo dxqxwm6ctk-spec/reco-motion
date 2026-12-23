@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'l10n/app_localizations.dart';
-import 'screens/root_screen.dart';
+import 'screens/home_screen.dart';
 import 'services/media_library.dart';
 import 'services/project_store.dart';
 import 'theme.dart';
@@ -13,6 +13,13 @@ Future<void> main() async {
   await store.load();
   runApp(KadrApp(store: store));
 }
+
+/// The generated list in AppLocalizations uses the old Material library, which has
+/// no Arabic texts for material_ui widgets, so menus and dialogs broke in Arabic.
+const kadrLocalizationsDelegates = <LocalizationsDelegate<dynamic>>[
+  AppLocalizations.delegate,
+  ...GlobalMaterialLocalizations.delegates,
+];
 
 class KadrApp extends StatelessWidget {
   const KadrApp({super.key, required this.store});
@@ -26,9 +33,9 @@ class KadrApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: buildKadrTheme(),
       themeMode: ThemeMode.dark,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: kadrLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: RootScreen(store: store),
+      home: HomeScreen(store: store),
     );
   }
 }
