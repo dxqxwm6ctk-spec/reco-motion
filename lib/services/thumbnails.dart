@@ -22,7 +22,8 @@ class Thumbnails {
 
   static Future<File?> _make(String fileName, int ms, int size, String key) async {
     final dest = File('${MediaLibrary.thumbDir.path}/$key.jpg');
-    if (await dest.exists()) return dest;
+    // An empty file is left behind if the app was killed while writing it.
+    if (await dest.exists() && await dest.length() > 0) return dest;
     try {
       final ok = await _plugin.saveThumbnailToFile(
         srcFile: MediaLibrary.pathFor(fileName),

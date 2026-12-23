@@ -129,6 +129,8 @@ class _EditorScreenState extends State<EditorScreen> {
 
     return Scaffold(
       backgroundColor: KadrColors.bg,
+      // The keyboard only opens over the text sheet, which moves up by itself.
+      resizeToAvoidBottomInset: false,
       body: SafeArea(
         child: ListenableBuilder(
           listenable: c,

@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, "feat/**"]
-    paths: ["lib/**", "ios/**", "integration_test/**", "pubspec.*", ".github/workflows/ios-check.yml"]
+    paths: ["lib/**", "ios/**", "integration_test/export_test.dart", "pubspec.*", ".github/workflows/ios-check.yml"]
 
 permissions:
   contents: read
@@ -33,6 +33,18 @@ jobs:
           ffmpeg -v error -y -f lavfi -i color=blue:s=1280x720:r=30:d=3 -c:v libx264 -pix_fmt yuv420p b.mp4
           ffmpeg -v error -y -f lavfi -i sine=880:d=10 -c:a aac m.m4a
 
+      # Before the simulator starts, so they do not fight over the machine. The process
+      # list shows what is stuck if the build hangs again.
+      - name: Build the app
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
+          mkdir -p shots
+          (while sleep 60; do date; ps -axo pid,etime,command | grep -E 'xcodebuild|swift-|git |pod ' | grep -v grep | cut -c1-200 || true; done) &
+          WATCH=$!
+          trap 'kill $WATCH' EXIT
+          flutter build ios --simulator --debug -v 2>&1 | tee shots/build.log
+
       - name: Start a simulator
         timeout-minutes: 8
         run: |
@@ -43,12 +55,6 @@ jobs:
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
 
-      - name: Build the app
-        timeout-minutes: 15
-        run: |
-          set -euo pipefail
-          flutter build ios --simulator --debug 2>&1 | tee shots/build.log
-
       - name: Export on the simulator
         timeout-minutes: 12
         run: |
@@ -56,7 +62,7 @@ jobs:
           xcrun simctl install "$UDID" build/ios/iphonesimulator/Runner.app
           xcrun simctl privacy "$UDID" grant photos-add com.alhasan.recomotion
           xcrun simctl privacy "$UDID" grant photos com.alhasan.recomotion
-          flutter test integration_test -d "$UDID" --dart-define=MEDIA_DIR=/tmp/reco 2>&1 | tee shots/test.log
+          flutter test integration_test/export_test.dart -d "$UDID" --dart-define=MEDIA_DIR=/tmp/reco 2>&1 | tee shots/test.log
 
       # Shows a stuck permission prompt or a crash; the job log can be lost on a timeout.
       - name: Save the screen and app log

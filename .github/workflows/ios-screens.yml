@@ -1,0 +1,114 @@
+# Takes the raw App Store screenshots on iPhone and iPad simulators. Needs no secrets.
+# The pictures are then designed with store/design/make_screenshots.py.
+name: iOS screens
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "feat/**"]
+    paths: ["integration_test/store_screens_test.dart", ".github/workflows/ios-screens.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  screens:
+    name: ${{ matrix.device }}
+    runs-on: xcode-27
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: iphone
+            size: 1320x2868 1290x2796
+            type: iPhone-1[5-9].*(Pro-Max|Plus)
+          - device: ipad
+            size: 2064x2752 2048x2732
+            type: iPad-(Pro|Air)-(13|12-9)
+    env:
+      SHOTS: shots-${{ matrix.device }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: '3.50.3'
+          cache: true
+      - run: flutter pub get
+
+      # Before the simulator starts, so they do not fight over the machine. The process
+      # list shows what is stuck if the build hangs again.
+      - name: Build the app
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
+          mkdir -p "$SHOTS"
+          (while sleep 60; do date; ps -axo pid,etime,command | grep -E 'xcodebuild|swift-|git |pod ' | grep -v grep | cut -c1-200 || true; done) &
+          WATCH=$!
+          trap 'kill $WATCH' EXIT
+          flutter build ios --simulator --debug -v 2>&1 | tee "$SHOTS/build.log"
+
+      - name: Start the simulator
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          mkdir -p "$SHOTS"
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          found = [d for r, l in json.load(sys.stdin)["devices"].items() if "iOS" in r for d in l if re.search(sys.argv[1], d["deviceTypeIdentifier"])]
+          print(found[-1]["name"], file=sys.stderr)
+          print(found[-1]["udid"])' '${{ matrix.type }}')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl ui "$UDID" appearance dark
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+
+      - name: Copy the sample media
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/reco && cp store/design/media/* /tmp/reco/
+
+      - name: Take the screenshots
+        timeout-minutes: 40
+        run: |
+          set -euo pipefail
+          # Allowed up front, so no permission question covers the export screen.
+          xcrun simctl install "$UDID" build/ios/iphonesimulator/Runner.app
+          xcrun simctl privacy "$UDID" grant photos-add com.alhasan.recomotion
+          xcrun simctl privacy "$UDID" grant photos com.alhasan.recomotion
+          flutter test integration_test/store_screens_test.dart -d "$UDID" --dart-define=MEDIA_DIR=/tmp/reco > "$SHOTS/test.log" 2>&1 &
+          TEST=$!
+          # The test leaves a .want file when a screen is ready and waits for .done.
+          while kill -0 $TEST 2> /dev/null; do
+            for w in /tmp/reco/*.want; do
+              [ -e "$w" ] || continue
+              name=$(basename "$w" .want)
+              xcrun simctl io "$UDID" screenshot "$SHOTS/$name.png"
+              rm "$w"; touch "/tmp/reco/$name.done"
+            done
+            sleep 0.3
+          done
+          wait $TEST || { tail -n 60 "$SHOTS/test.log"; exit 1; }
+          python3 - "$SHOTS" ${{ matrix.size }} <<'PY'
+          import glob, struct, sys
+          files = sorted(glob.glob(sys.argv[1] + '/*.png'))
+          assert len(files) == 10, files
+          for f in files:
+              size = '%dx%d' % struct.unpack('>II', open(f, 'rb').read(24)[16:24])
+              print(f, size)
+              assert size in sys.argv[2:], 'Not a size the App Store accepts'
+          PY
+
+      - name: Save the screen
+        if: failure()
+        timeout-minutes: 2
+        run: xcrun simctl io "$UDID" screenshot "$SHOTS/failed.png" || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ env.SHOTS }}
+          path: ${{ env.SHOTS }}
+          retention-days: 7
