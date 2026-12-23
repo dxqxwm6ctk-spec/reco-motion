@@ -68,7 +68,10 @@ h1{{font-size:{c['fs']}px;font-weight:800;line-height:{1.52 if ar else 1.26};let
     if a.size!=(sw*N,sh): a=a.resize((sw*N,sh),Image.LANCZOS)
     g=60; s=Image.new('RGB',(sw*N+g*(N+1),sh+2*g),(236,236,240))
     for i,n in enumerate(names):
-        x=(N-1-i if ar else i)*sw; p=a.crop((x,0,x+sw,sh)); p.save(f'{out}/{n}.png',optimize=True); s.paste(p,(x+g*(x//sw+1),g))
+        x=(N-1-i if ar else i)*sw; p=a.crop((x,0,x+sw,sh)); p.save(f'{out}/{n}.png',optimize=True);
+        # Apple's required iPhone size is the 6.3 inch one; same shape, slightly smaller.
+        if KIND=='iphone': os.makedirs(out+'-6.3',exist_ok=True); p.resize((1206,2622),Image.LANCZOS).save(f'{out}-6.3/{n}.png',optimize=True)
+        s.paste(p,(x+g*(x//sw+1),g))
     s.resize((s.width*2//5,s.height*2//5),Image.LANCZOS).save(f'{TMP}/{lang}-preview.png')
 from concurrent.futures import ThreadPoolExecutor
 with ThreadPoolExecutor(2) as e: list(e.map(page,L))

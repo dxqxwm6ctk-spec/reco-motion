@@ -79,6 +79,11 @@ void main() {
       await tester.tap(find.text(name(3)));
       await settle(tester, 5);
       final c = tester.widget<Timeline>(find.byType(Timeline)).controller;
+      // The editor goes back to the start when the videos finish loading.
+      for (var i = 0; i < 120 && c.activeVideo == null; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      await settle(tester, 1);
       await c.seek(4.78);
       await settle(tester, 3);
       await shoot(tester, '$lang-editor');
