@@ -161,7 +161,10 @@ class _HomeScreenState extends State<HomeScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(l.appName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: 0.5)),
-            Text(l.tagline, style: const TextStyle(fontSize: 10, color: KadrColors.textSecondary)),
+            // The slogan is English in both languages, so its full stop must stay at the end.
+            Text(l.tagline,
+                textDirection: TextDirection.ltr,
+                style: const TextStyle(fontSize: 10, color: KadrColors.textSecondary)),
           ],
         ),
       ],
