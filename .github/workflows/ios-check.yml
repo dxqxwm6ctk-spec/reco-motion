@@ -35,6 +35,7 @@ jobs:
 
       # Before the simulator starts, so they do not fight over the machine. The process
       # list shows what is stuck if the build hangs again.
+      # The test is built into the app, so the app only has to be opened after this.
       - name: Build the app
         timeout-minutes: 20
         run: |
@@ -43,7 +44,7 @@ jobs:
           (while sleep 60; do date; ps -axo pid,etime,command | grep -E 'xcodebuild|swift-|git |pod ' | grep -v grep | cut -c1-200 || true; done) &
           WATCH=$!
           trap 'kill $WATCH' EXIT
-          flutter build ios --simulator --debug -v 2>&1 | tee shots/build.log
+          flutter build ios --simulator --debug -v -t integration_test/export_test.dart --dart-define=MEDIA_DIR=/tmp/reco 2>&1 | tee shots/build.log
 
       - name: Start a simulator
         timeout-minutes: 8
@@ -55,15 +56,21 @@ jobs:
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
 
-      # Builds the app again with the test inside, and the first launch is slow too.
       - name: Export on the simulator
-        timeout-minutes: 30
+        timeout-minutes: 12
         run: |
           set -euo pipefail
           xcrun simctl install "$UDID" build/ios/iphonesimulator/Runner.app
           xcrun simctl privacy "$UDID" grant photos-add com.alhasan.recomotion
           xcrun simctl privacy "$UDID" grant photos com.alhasan.recomotion
-          flutter test -v integration_test/export_test.dart -d "$UDID" --dart-define=MEDIA_DIR=/tmp/reco 2>&1 | tee shots/test.log
+          xcrun simctl launch "$UDID" com.alhasan.recomotion
+          for i in $(seq 120); do
+            grep -q DONE /tmp/reco/steps.txt 2> /dev/null && break
+            [ $((i % 6)) = 0 ] && { date; tail -n 1 /tmp/reco/steps.txt || true; top -l 1 -n 5 -o cpu -stats pid,command,cpu,mem | tail -n 6; }
+            sleep 5
+          done
+          cp /tmp/reco/steps.txt shots/ && cat shots/steps.txt
+          grep -q 'DONE passed' shots/steps.txt
 
       # Shows a stuck permission prompt or a crash; the job log can be lost on a timeout.
       - name: Save the screen and app log

@@ -13,8 +13,24 @@ import 'package:kadr/services/media_library.dart';
 
 const _media = String.fromEnvironment('MEDIA_DIR');
 
+/// Adds a line to MEDIA_DIR/steps.txt, which .github/workflows/ios-check.yml waits for.
+/// Other devices may not allow writing there, and do not need it.
+void _step(String text) {
+  try {
+    File('$_media/steps.txt').writeAsStringSync('${DateTime.now().toIso8601String()} $text\n', mode: FileMode.append, flush: true);
+  } on FileSystemException {
+    // Not needed for the test itself.
+  }
+}
+
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  tearDownAll(() async {
+    for (final f in binding.failureMethodsDetails) {
+      _step('FAILED ${f.methodName}: ${f.details}');
+    }
+    _step(binding.failureMethodsDetails.isEmpty ? 'DONE passed' : 'DONE failed');
+  });
 
   Future<Project> project() async {
     await MediaLibrary.init();
@@ -34,7 +50,13 @@ void main() {
 
   testWidgets('exports clips, music and text', (tester) async {
     await tester.runAsync(() async {
-      await Exporter().run(await project(), aspect: 9 / 16, resolution: '720p', onProgress: (_) {});
+      _step('export starts');
+      var shown = -1;
+      await Exporter().run(await project(), aspect: 9 / 16, resolution: '720p', onProgress: (v) {
+        final tenth = (v * 10).floor();
+        if (tenth != shown) _step('progress ${(shown = tenth) * 10}%');
+      });
+      _step('export saved to the gallery');
     });
   });
 
@@ -44,6 +66,7 @@ void main() {
       final run = exporter.run(await project(), aspect: 9 / 16, resolution: '720p', onProgress: (_) {});
       await exporter.cancel();
       await expectLater(run, throwsA(isA<ExportCancelled>()));
+      _step('cancel works');
     });
   });
 }
