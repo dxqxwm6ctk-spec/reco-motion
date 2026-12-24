@@ -1,0 +1,19 @@
+# Runs the iPhone exporter on clips like the ones an iPhone records. Needs no secrets.
+name: Export cases
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "feat/**"]
+    paths: ["ios/Runner/VideoExporter.swift", "tool/export_cases/**", ".github/workflows/export-cases.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  cases:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash tool/export_cases/run.sh
