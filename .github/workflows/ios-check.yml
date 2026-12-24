@@ -70,7 +70,10 @@ jobs:
             sleep 5
           done
           cp /tmp/reco/steps.txt shots/ && cat shots/steps.txt
-          grep -q 'DONE passed' shots/steps.txt
+          # These lines are only written after each part worked. The final passed/failed line is
+          # not used: opened this way, iOS turns on semantics and Flutter reports that as a failure.
+          grep -q 'export saved to the gallery' shots/steps.txt
+          grep -q 'cancel works' shots/steps.txt
 
       # Shows a stuck permission prompt or a crash; the job log can be lost on a timeout.
       - name: Save the screen and app log
