@@ -14,5 +14,5 @@ ffmpeg -v error -y -i "$W/hevc.mov" -t 2.9 -vn -c:a aac "$W/s.m4a"
 ffmpeg -v error -y -i "$W/hevc.mov" -i "$W/s.m4a" -map 0:v -map 1:a -c copy "$W/shortsound.mov"
 ffmpeg -v error -y -f lavfi -i sine=880:r=44100:d=30 "$W/music.mp3"
 swiftc -emit-library -emit-module -module-name Flutter -o "$W/libFlutter.dylib" -emit-module-path "$W/Flutter.swiftmodule" tool/export_cases/FlutterStub.swift
-swiftc -I "$W" -L "$W" -lFlutter -Xlinker -rpath -Xlinker "$W" -o "$W/export_cases" ios/Runner/VideoExporter.swift tool/export_cases/main.swift
+swiftc -O -whole-module-optimization -I "$W" -L "$W" -lFlutter -Xlinker -rpath -Xlinker "$W" -o "$W/export_cases" ios/Runner/VideoExporter.swift tool/export_cases/main.swift
 "$W/export_cases" "$W"
