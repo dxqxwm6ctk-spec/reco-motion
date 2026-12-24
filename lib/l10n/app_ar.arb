@@ -34,5 +34,7 @@
   "exporting": "جارٍ التصدير…",
   "exportSaved": "تم الحفظ في معرض الصور.",
   "exportFailed": "تعذّر تصدير الفيديو.",
-  "cancel": "إلغاء"
+  "cancel": "إلغاء",
+  "privacyPolicy": "سياسة الخصوصية",
+  "linkFailed": "تعذّر فتح الصفحة."
 }

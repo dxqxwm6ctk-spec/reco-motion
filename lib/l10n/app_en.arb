@@ -34,5 +34,7 @@
   "exporting": "Exporting…",
   "exportSaved": "Saved to your gallery.",
   "exportFailed": "The video could not be exported.",
-  "cancel": "Cancel"
+  "cancel": "Cancel",
+  "privacyPolicy": "Privacy policy",
+  "linkFailed": "The page could not be opened."
 }

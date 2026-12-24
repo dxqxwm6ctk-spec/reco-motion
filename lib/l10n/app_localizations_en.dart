@@ -113,4 +113,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cancel => 'Cancel';
+
+  @override
+  String get privacyPolicy => 'Privacy policy';
+
+  @override
+  String get linkFailed => 'The page could not be opened.';
 }

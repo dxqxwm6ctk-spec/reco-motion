@@ -113,4 +113,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get cancel => 'إلغاء';
+
+  @override
+  String get privacyPolicy => 'سياسة الخصوصية';
+
+  @override
+  String get linkFailed => 'تعذّر فتح الصفحة.';
 }

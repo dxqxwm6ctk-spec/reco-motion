@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../editor/editor_screen.dart';
 import '../l10n/app_localizations.dart';
@@ -11,6 +12,9 @@ import '../services/project_store.dart';
 import '../services/thumbnails.dart';
 import '../theme.dart';
 import '../widgets/tool_button.dart';
+
+/// The same page is given to Google Play and the App Store.
+final privacyPolicyUrl = Uri.parse('https://dxqxwm6ctk-spec.github.io/reco-motion/privacy.html');
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.store});
@@ -61,6 +65,18 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     if (ok == true) await widget.store.delete(project);
+  }
+
+  Future<void> _openPrivacyPolicy() async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    var opened = false;
+    try {
+      opened = await launchUrl(privacyPolicyUrl, mode: LaunchMode.externalApplication);
+    } catch (e) {
+      debugPrint('Privacy policy failed to open: $e');
+    }
+    if (!opened) messenger.showSnackBar(SnackBar(content: Text(l.linkFailed)));
   }
 
   @override
@@ -118,6 +134,17 @@ class _HomeScreenState extends State<HomeScreen> {
                           project: projects[i],
                           onTap: () => _open(projects[i]),
                           onLongPress: () => _confirmDelete(projects[i]),
+                        ),
+                      ),
+                    ),
+                    // At the bottom of the screen, or below the projects when they fill it.
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: TextButton(
+                          onPressed: _openPrivacyPolicy,
+                          child: Text(l.privacyPolicy, style: const TextStyle(fontSize: 12, color: KadrColors.textSecondary)),
                         ),
                       ),
                     ),
