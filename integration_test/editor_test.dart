@@ -158,6 +158,30 @@ void main() {
     await tester.tapAt(const Offset(20, 120));
     await settle();
 
+    // Text options with the keyboard open. A layout that does not fit fails the test.
+    await tool(l.text);
+    await settle(1500);
+    await shot('sheet');
+    await tester.tap(find.byTooltip(l.done));
+    await settle();
+    expect(saved().texts, hasLength(2));
+    await tester.tap(find.byTooltip(l.undo));
+    await settle();
+
+    // Record the voice. The microphone permission was given from outside.
+    await tool(l.voiceover);
+    await settle();
+    await tester.tap(find.text(l.recordVoice));
+    await settle();
+    await tester.tap(find.text(l.startRecording));
+    await settle(3000);
+    await shot('record');
+    await tester.tap(find.text(l.stopRecording));
+    await settle(2500);
+    final voice = saved().audio.where((a) => a.kind == AudioKind.voiceover).single;
+    expect(voice.duration, greaterThan(1.5));
+    expect(voice.start, 0);
+
     // What is on the disk is the same as in the app.
     final again = ProjectStore();
     await again.load();

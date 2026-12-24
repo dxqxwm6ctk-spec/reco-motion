@@ -19,7 +19,10 @@ Future<T?> showToolSheet<T>(BuildContext context, Widget child) => showModalBott
       barrierColor: Colors.transparent,
       isScrollControlled: true,
       builder: (_) => SafeArea(
-        child: Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 16), child: child),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+          child: SizedBox(width: double.infinity, child: child),
+        ),
       ),
     );
 
@@ -330,7 +333,12 @@ class _RecordSheetState extends State<RecordSheet> {
       }
       final temp = await getTemporaryDirectory();
       await _recorder.start(
-        const RecordConfig(encoder: AudioEncoder.aacLc, numChannels: 1),
+        const RecordConfig(
+          encoder: AudioEncoder.aacLc,
+          numChannels: 1,
+          // The video that plays along would otherwise pause the recording at once.
+          audioInterruption: AudioInterruptionMode.none,
+        ),
         path: '${temp.path}/voice_${newId()}.m4a',
       );
       _watch.start();
