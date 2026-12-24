@@ -22,6 +22,7 @@ L={'ar':dict(dir='rtl',fs=100,h=['فيديوهاتك،<br>بلمستك أنت','
   s=['قص ونصوص وموسيقى في مكان واحد','الفيديو والصوت والموسيقى والنص أمامك','','وحدّد مدة ظهوره كما تريد','','التطبيق لا يجمع بياناتك'],shield=(862,45,912,95)),
  'en':dict(dir='ltr',fs=110,h=['Your videos,<br>your touch','A track for<br>every layer','Split a clip,<br>delete the extra','Add text to<br>your video','Export and save<br>to your gallery','Your projects<br>stay with you'],
   s=['Cuts, text and music in one place','Video, voice, music and text in view','','Choose how long it stays on screen','','Kept on your phone. No data collected.'],shield=(293,45,345,95))}
+if KIND=='ipad': L['en']['s'][5]=L['en']['s'][5].replace('phone','iPad')
 def smooth(pts,flip):
     if flip: pts=[(T-x,y) for x,y in pts][::-1]
     d='M%g %g'%pts[0]

@@ -28,7 +28,8 @@ void main() {
     final done = File('$_media/$name.done');
     if (done.existsSync()) done.deleteSync();
     File('$_media/$name.want').writeAsStringSync('');
-    for (var i = 0; i < 120 && !done.existsSync(); i++) {
+    // The simulator on the build machine can need minutes for one picture.
+    for (var i = 0; i < 600 && !done.existsSync(); i++) {
       await tester.pump(const Duration(milliseconds: 500));
     }
     expect(done.existsSync(), isTrue, reason: 'No screenshot was taken for $name');
@@ -113,7 +114,12 @@ void main() {
       await shoot(tester, '$lang-export');
       final cancel = find.text(ar ? 'إلغاء' : 'Cancel');
       if (cancel.evaluate().isNotEmpty) await tester.tap(cancel);
+      // The app must still be open when the export ends and closes its dialog.
+      final dialog = find.byType(LinearProgressIndicator);
+      for (var i = 0; i < 240 && dialog.evaluate().isNotEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
       await settle(tester);
-    }, timeout: const Timeout(Duration(minutes: 6)));
+    }, timeout: const Timeout(Duration(minutes: 18)));
   }
 }
