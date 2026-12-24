@@ -1,7 +1,7 @@
 {
   "@@locale": "en",
   "appName": "RECO MOTION",
-  "importing": "Importing videos…",
+  "importing": "Importing…",
   "newProject": "New project",
   "projects": "Projects",
   "noProjects": "Your projects will appear here.",
@@ -10,7 +10,7 @@
   "text": "Text",
   "close": "Close",
   "export": "Export",
-  "addVideoToStart": "Add a video to start",
+  "addVideoToStart": "Add a video or photo to start",
   "undo": "Undo",
   "redo": "Redo",
   "play": "Play",
@@ -37,5 +37,73 @@
   "photosDenied": "Allow RECO MOTION to add to Photos in Settings, then export again.",
   "cancel": "Cancel",
   "privacyPolicy": "Privacy policy",
-  "linkFailed": "The page could not be opened."
+  "linkFailed": "The page could not be opened.",
+  "captionsTrack": "Captions track",
+  "autoCaptions": "Auto captions",
+  "captions": "Captions",
+  "speed": "Speed",
+  "volume": "Volume",
+  "filter": "Filter",
+  "transition": "Transition",
+  "moveEarlier": "Move earlier",
+  "moveLater": "Move later",
+  "format": "Format",
+  "fillFrame": "Fill the frame",
+  "fillFrameHint": "Cuts the edges instead of showing black bars.",
+  "shapeOriginal": "Original",
+  "lookNone": "None",
+  "lookVivid": "Vivid",
+  "lookWarm": "Warm",
+  "lookCool": "Cool",
+  "lookMono": "B&W",
+  "lookVintage": "Vintage",
+  "lookDrama": "Drama",
+  "transitionNone": "None",
+  "transitionFade": "Fade",
+  "transitionFlash": "Flash",
+  "transitionZoom": "Zoom",
+  "transitionFirst": "Transitions go between two clips. Select a later clip.",
+  "size": "Size",
+  "textBox": "Background",
+  "color": "Color",
+  "rename": "Rename",
+  "duplicate": "Duplicate",
+  "share": "Share",
+  "copyOf": "{name} copy",
+  "@copyOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recordVoice": "Record your voice",
+  "chooseFile": "Choose an audio file",
+  "recordHint": "The video plays without sound while you talk.",
+  "startRecording": "Start recording",
+  "stopRecording": "Stop",
+  "recording": "Recording",
+  "micDenied": "Allow RECO MOTION to use the microphone in Settings.",
+  "recordFailed": "The recording did not work. Try again.",
+  "captionsHint": "Your phone writes down what is said. The sound never leaves it.",
+  "captionsAuto": "Detect",
+  "captionsFast": "Fast",
+  "captionsAccurate": "More accurate, better for Arabic",
+  "captionsReady": "Ready",
+  "captionsDownloadSize": "Downloads {mb} MB once",
+  "captionsStart": "Write captions",
+  "captionsAgain": "Write again and replace",
+  "captionsDelete": "Delete all captions",
+  "captionsDownloading": "Downloading the speech model…",
+  "captionsListening": "Writing captions…",
+  "captionsNoSpeech": "No speech was found.",
+  "captionsFailed": "The captions could not be written.",
+  "captionsDownloadFailed": "The download failed. Check the internet connection and free space.",
+  "@captionsDownloadSize": {
+    "placeholders": {
+      "mb": {
+        "type": "int"
+      }
+    }
+  }
 }

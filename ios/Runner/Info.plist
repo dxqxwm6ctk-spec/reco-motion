@@ -5,13 +5,13 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>RECO MOTION uses your videos to build projects.</string>
+	<string>RECO MOTION uses the videos and photos you choose to build projects.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>RECO MOTION saves your exported videos to Photos.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>RECO MOTION can record new clips.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>RECO MOTION can record voiceovers.</string>
+	<string>RECO MOTION records your voice when you add a voiceover. The recording stays on your device.</string>
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>en</string>

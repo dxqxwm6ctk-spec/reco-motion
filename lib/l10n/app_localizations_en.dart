@@ -13,7 +13,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appName => 'RECO MOTION';
 
   @override
-  String get importing => 'Importing videos…';
+  String get importing => 'Importing…';
 
   @override
   String get newProject => 'New project';
@@ -40,7 +40,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get export => 'Export';
 
   @override
-  String get addVideoToStart => 'Add a video to start';
+  String get addVideoToStart => 'Add a video or photo to start';
 
   @override
   String get undo => 'Undo';
@@ -123,4 +123,174 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get linkFailed => 'The page could not be opened.';
+
+  @override
+  String get captionsTrack => 'Captions track';
+
+  @override
+  String get autoCaptions => 'Auto captions';
+
+  @override
+  String get captions => 'Captions';
+
+  @override
+  String get speed => 'Speed';
+
+  @override
+  String get volume => 'Volume';
+
+  @override
+  String get filter => 'Filter';
+
+  @override
+  String get transition => 'Transition';
+
+  @override
+  String get moveEarlier => 'Move earlier';
+
+  @override
+  String get moveLater => 'Move later';
+
+  @override
+  String get format => 'Format';
+
+  @override
+  String get fillFrame => 'Fill the frame';
+
+  @override
+  String get fillFrameHint => 'Cuts the edges instead of showing black bars.';
+
+  @override
+  String get shapeOriginal => 'Original';
+
+  @override
+  String get lookNone => 'None';
+
+  @override
+  String get lookVivid => 'Vivid';
+
+  @override
+  String get lookWarm => 'Warm';
+
+  @override
+  String get lookCool => 'Cool';
+
+  @override
+  String get lookMono => 'B&W';
+
+  @override
+  String get lookVintage => 'Vintage';
+
+  @override
+  String get lookDrama => 'Drama';
+
+  @override
+  String get transitionNone => 'None';
+
+  @override
+  String get transitionFade => 'Fade';
+
+  @override
+  String get transitionFlash => 'Flash';
+
+  @override
+  String get transitionZoom => 'Zoom';
+
+  @override
+  String get transitionFirst =>
+      'Transitions go between two clips. Select a later clip.';
+
+  @override
+  String get size => 'Size';
+
+  @override
+  String get textBox => 'Background';
+
+  @override
+  String get color => 'Color';
+
+  @override
+  String get rename => 'Rename';
+
+  @override
+  String get duplicate => 'Duplicate';
+
+  @override
+  String get share => 'Share';
+
+  @override
+  String copyOf(String name) {
+    return '$name copy';
+  }
+
+  @override
+  String get recordVoice => 'Record your voice';
+
+  @override
+  String get chooseFile => 'Choose an audio file';
+
+  @override
+  String get recordHint => 'The video plays without sound while you talk.';
+
+  @override
+  String get startRecording => 'Start recording';
+
+  @override
+  String get stopRecording => 'Stop';
+
+  @override
+  String get recording => 'Recording';
+
+  @override
+  String get micDenied =>
+      'Allow RECO MOTION to use the microphone in Settings.';
+
+  @override
+  String get recordFailed => 'The recording did not work. Try again.';
+
+  @override
+  String get captionsHint =>
+      'Your phone writes down what is said. The sound never leaves it.';
+
+  @override
+  String get captionsAuto => 'Detect';
+
+  @override
+  String get captionsFast => 'Fast';
+
+  @override
+  String get captionsAccurate => 'More accurate, better for Arabic';
+
+  @override
+  String get captionsReady => 'Ready';
+
+  @override
+  String captionsDownloadSize(int mb) {
+    return 'Downloads $mb MB once';
+  }
+
+  @override
+  String get captionsStart => 'Write captions';
+
+  @override
+  String get captionsAgain => 'Write again and replace';
+
+  @override
+  String get captionsDelete => 'Delete all captions';
+
+  @override
+  String get captionsDownloading => 'Downloading the speech model…';
+
+  @override
+  String get captionsListening => 'Writing captions…';
+
+  @override
+  String get captionsNoSpeech => 'No speech was found.';
+
+  @override
+  String get captionsFailed => 'The captions could not be written.';
+
+  @override
+  String get captionsDownloadFailed =>
+      'The download failed. Check the internet connection and free space.';
 }

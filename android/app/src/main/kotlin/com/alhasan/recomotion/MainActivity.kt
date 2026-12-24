@@ -8,7 +8,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        exporter = VideoExporter(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+        exporter = VideoExporter(this, flutterEngine.dartExecutor.binaryMessenger)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {

@@ -107,7 +107,7 @@ abstract class AppLocalizations {
   /// No description provided for @importing.
   ///
   /// In en, this message translates to:
-  /// **'Importing videos…'**
+  /// **'Importing…'**
   String get importing;
 
   /// No description provided for @newProject.
@@ -161,7 +161,7 @@ abstract class AppLocalizations {
   /// No description provided for @addVideoToStart.
   ///
   /// In en, this message translates to:
-  /// **'Add a video to start'**
+  /// **'Add a video or photo to start'**
   String get addVideoToStart;
 
   /// No description provided for @undo.
@@ -325,6 +325,330 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The page could not be opened.'**
   String get linkFailed;
+
+  /// No description provided for @captionsTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Captions track'**
+  String get captionsTrack;
+
+  /// No description provided for @autoCaptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto captions'**
+  String get autoCaptions;
+
+  /// No description provided for @captions.
+  ///
+  /// In en, this message translates to:
+  /// **'Captions'**
+  String get captions;
+
+  /// No description provided for @speed.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get speed;
+
+  /// No description provided for @volume.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get volume;
+
+  /// No description provided for @filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter'**
+  String get filter;
+
+  /// No description provided for @transition.
+  ///
+  /// In en, this message translates to:
+  /// **'Transition'**
+  String get transition;
+
+  /// No description provided for @moveEarlier.
+  ///
+  /// In en, this message translates to:
+  /// **'Move earlier'**
+  String get moveEarlier;
+
+  /// No description provided for @moveLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Move later'**
+  String get moveLater;
+
+  /// No description provided for @format.
+  ///
+  /// In en, this message translates to:
+  /// **'Format'**
+  String get format;
+
+  /// No description provided for @fillFrame.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill the frame'**
+  String get fillFrame;
+
+  /// No description provided for @fillFrameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Cuts the edges instead of showing black bars.'**
+  String get fillFrameHint;
+
+  /// No description provided for @shapeOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get shapeOriginal;
+
+  /// No description provided for @lookNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get lookNone;
+
+  /// No description provided for @lookVivid.
+  ///
+  /// In en, this message translates to:
+  /// **'Vivid'**
+  String get lookVivid;
+
+  /// No description provided for @lookWarm.
+  ///
+  /// In en, this message translates to:
+  /// **'Warm'**
+  String get lookWarm;
+
+  /// No description provided for @lookCool.
+  ///
+  /// In en, this message translates to:
+  /// **'Cool'**
+  String get lookCool;
+
+  /// No description provided for @lookMono.
+  ///
+  /// In en, this message translates to:
+  /// **'B&W'**
+  String get lookMono;
+
+  /// No description provided for @lookVintage.
+  ///
+  /// In en, this message translates to:
+  /// **'Vintage'**
+  String get lookVintage;
+
+  /// No description provided for @lookDrama.
+  ///
+  /// In en, this message translates to:
+  /// **'Drama'**
+  String get lookDrama;
+
+  /// No description provided for @transitionNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get transitionNone;
+
+  /// No description provided for @transitionFade.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade'**
+  String get transitionFade;
+
+  /// No description provided for @transitionFlash.
+  ///
+  /// In en, this message translates to:
+  /// **'Flash'**
+  String get transitionFlash;
+
+  /// No description provided for @transitionZoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom'**
+  String get transitionZoom;
+
+  /// No description provided for @transitionFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Transitions go between two clips. Select a later clip.'**
+  String get transitionFirst;
+
+  /// No description provided for @size.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get size;
+
+  /// No description provided for @textBox.
+  ///
+  /// In en, this message translates to:
+  /// **'Background'**
+  String get textBox;
+
+  /// No description provided for @color.
+  ///
+  /// In en, this message translates to:
+  /// **'Color'**
+  String get color;
+
+  /// No description provided for @rename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get rename;
+
+  /// No description provided for @duplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate'**
+  String get duplicate;
+
+  /// No description provided for @share.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get share;
+
+  /// No description provided for @copyOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} copy'**
+  String copyOf(String name);
+
+  /// No description provided for @recordVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Record your voice'**
+  String get recordVoice;
+
+  /// No description provided for @chooseFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an audio file'**
+  String get chooseFile;
+
+  /// No description provided for @recordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The video plays without sound while you talk.'**
+  String get recordHint;
+
+  /// No description provided for @startRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Start recording'**
+  String get startRecording;
+
+  /// No description provided for @stopRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get stopRecording;
+
+  /// No description provided for @recording.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording'**
+  String get recording;
+
+  /// No description provided for @micDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow RECO MOTION to use the microphone in Settings.'**
+  String get micDenied;
+
+  /// No description provided for @recordFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The recording did not work. Try again.'**
+  String get recordFailed;
+
+  /// No description provided for @captionsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your phone writes down what is said. The sound never leaves it.'**
+  String get captionsHint;
+
+  /// No description provided for @captionsAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Detect'**
+  String get captionsAuto;
+
+  /// No description provided for @captionsFast.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast'**
+  String get captionsFast;
+
+  /// No description provided for @captionsAccurate.
+  ///
+  /// In en, this message translates to:
+  /// **'More accurate, better for Arabic'**
+  String get captionsAccurate;
+
+  /// No description provided for @captionsReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get captionsReady;
+
+  /// No description provided for @captionsDownloadSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads {mb} MB once'**
+  String captionsDownloadSize(int mb);
+
+  /// No description provided for @captionsStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Write captions'**
+  String get captionsStart;
+
+  /// No description provided for @captionsAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Write again and replace'**
+  String get captionsAgain;
+
+  /// No description provided for @captionsDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete all captions'**
+  String get captionsDelete;
+
+  /// No description provided for @captionsDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading the speech model…'**
+  String get captionsDownloading;
+
+  /// No description provided for @captionsListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing captions…'**
+  String get captionsListening;
+
+  /// No description provided for @captionsNoSpeech.
+  ///
+  /// In en, this message translates to:
+  /// **'No speech was found.'**
+  String get captionsNoSpeech;
+
+  /// No description provided for @captionsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The captions could not be written.'**
+  String get captionsFailed;
+
+  /// No description provided for @captionsDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The download failed. Check the internet connection and free space.'**
+  String get captionsDownloadFailed;
 }
 
 class _AppLocalizationsDelegate

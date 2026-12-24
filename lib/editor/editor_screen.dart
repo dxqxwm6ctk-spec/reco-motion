@@ -1,17 +1,21 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:video_player/video_player.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/project.dart';
 import '../services/exporter.dart';
 import '../services/project_store.dart';
 import '../theme.dart';
+import 'captions_sheet.dart';
 import 'editor_controller.dart';
 import 'editor_toolbar.dart';
-import 'text_overlay.dart';
+import 'preview.dart';
+import 'sheets.dart';
 import 'timeline.dart';
 
 /// The main editor: preview on top, multi-track timeline in the middle, tools at the bottom.
@@ -26,7 +30,7 @@ class EditorScreen extends StatefulWidget {
 }
 
 class _EditorScreenState extends State<EditorScreen> {
-  late final EditorController c = EditorController(widget.project);
+  late final EditorController c = EditorController(widget.project, onChanged: widget.store.save);
   String _resolution = '1080p';
   bool _ready = false;
 
@@ -40,16 +44,15 @@ class _EditorScreenState extends State<EditorScreen> {
 
   @override
   void dispose() {
-    widget.store.save(c.project);
     c.dispose();
     super.dispose();
   }
 
   Future<void> _export() async {
     final l = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context, rootNavigator: true);
-    await c.pause();
+    final aspect = c.frameAspect;
+    await c.releasePlayers();
     if (!mounted) return;
 
     final exporter = Exporter();
@@ -59,15 +62,15 @@ class _EditorScreenState extends State<EditorScreen> {
       barrierDismissible: false,
       builder: (_) => _ExportDialog(progress: progress, onCancel: exporter.cancel),
     );
+    String? saved;
     String? message;
     try {
-      await exporter.run(
+      saved = await exporter.run(
         c.project,
-        aspect: c.frameAspect,
+        aspect: aspect,
         resolution: _resolution,
         onProgress: (v) => progress.value = v,
       );
-      message = l.exportSaved;
     } on ExportCancelled {
       message = null;
     } on PhotosDenied {
@@ -79,20 +82,61 @@ class _EditorScreenState extends State<EditorScreen> {
       message = '${l.exportFailed}\n$reason';
     }
     navigator.pop();
-    if (message != null) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(duration: const Duration(seconds: 8), content: Text(message)));
+    unawaited(c.restorePlayers());
+    if (!mounted) return;
+    if (saved != null) {
+      await showModalBottomSheet<void>(context: context, builder: (_) => _SavedSheet(path: saved!));
+    } else if (message != null) {
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          backgroundColor: KadrColors.surface,
+          content: SelectableText(message!),
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l.close))],
+        ),
+      );
     }
   }
 
   Future<void> _addVideos() async {
-    final files = await ImagePicker().pickMultiVideo();
+    final files = await ImagePicker().pickMultipleMedia(requestFullMetadata: false);
     if (files.isEmpty) return;
-    await c.appendVideos(files);
+    setState(() => _ready = false);
+    await c.appendMedia(files);
+    if (mounted) setState(() => _ready = true);
   }
 
   Future<void> _addAudio(AudioKind kind) async {
+    final l = AppLocalizations.of(context);
+    if (kind == AudioKind.voiceover) {
+      final record = await showModalBottomSheet<bool>(
+        context: context,
+        builder: (context) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.mic, color: KadrColors.voiceStroke),
+                title: Text(l.recordVoice),
+                onTap: () => Navigator.pop(context, true),
+              ),
+              ListTile(
+                leading: const Icon(Icons.audio_file_outlined),
+                title: Text(l.chooseFile),
+                onTap: () => Navigator.pop(context, false),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (record == null || !mounted) return;
+      if (record) {
+        final start = c.currentTime >= c.duration - 0.05 ? 0.0 : c.currentTime;
+        final voice = await showToolSheet<XFile>(context, RecordSheet(controller: c));
+        if (voice != null) await c.addAudio(voice, kind, at: start, title: l.recording);
+        return;
+      }
+    }
     final picked = await FilePicker.pickFiles(type: FileType.audio);
     if (picked.isEmpty) return;
     await c.addAudio(picked.first.xFile, kind);
@@ -116,6 +160,57 @@ class _EditorScreenState extends State<EditorScreen> {
     } else if (result.item != null) {
       await c.updateText(result.item!);
     }
+  }
+
+  /// Volume of the selected clip or sound.
+  Future<void> _volume() async {
+    final clip = c.selectedClip;
+    final audio = c.selectedAudio;
+    if (clip == null && audio == null) return;
+    await showToolSheet<void>(
+      context,
+      SliderSheet(
+        title: AppLocalizations.of(context).volume,
+        value: clip?.volume ?? audio!.volume,
+        min: 0,
+        max: 1,
+        divisions: 20,
+        format: (v) => '${(v * 100).round()}%',
+        onChanged: (v) => c.live(() => clip != null ? clip.volume = v : audio!.volume = v),
+      ),
+    );
+    await c.endLive();
+  }
+
+  Future<void> _speed(VideoClip clip) async {
+    await showToolSheet<void>(
+      context,
+      SliderSheet(
+        title: AppLocalizations.of(context).speed,
+        value: clip.speed,
+        min: 0.25,
+        max: 4,
+        divisions: 15,
+        format: (v) => '${v}x',
+        onChanged: (v) => c.live(() => clip.speed = v),
+      ),
+    );
+    await c.endLive();
+  }
+
+  Future<void> _transition(VideoClip clip) async {
+    if (c.project.clips.indexOf(clip) == 0) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).transitionFirst)));
+      return;
+    }
+    await showTransitionSheet(context, c, clip);
+  }
+
+  Future<void> _captions() async {
+    if (c.project.clips.isEmpty) return;
+    await showToolSheet<void>(context, CaptionsSheet(controller: c));
   }
 
   Future<void> _split() async {
@@ -143,15 +238,17 @@ class _EditorScreenState extends State<EditorScreen> {
             return Column(
               children: [
                 _topBar(l),
-                _preview(l),
+                Expanded(child: _preview(l)),
                 _transport(l),
-                Expanded(
+                SizedBox(
+                  height: Timeline.height,
                   child: Timeline(
                     controller: c,
                     onAddVideo: _addVideos,
                     onAddAudio: _addAudio,
                     onAddText: _addText,
                     onEditText: _editText,
+                    onAddCaptions: _captions,
                   ),
                 ),
                 EditorToolbar(
@@ -159,6 +256,13 @@ class _EditorScreenState extends State<EditorScreen> {
                   onSplit: _split,
                   onAddAudio: _addAudio,
                   onAddText: _addText,
+                  onEditText: _editText,
+                  onCaptions: _captions,
+                  onFormat: () => showFormatSheet(context, c),
+                  onVolume: _volume,
+                  onSpeed: _speed,
+                  onFilter: (clip) => showFilterSheet(context, c, clip),
+                  onTransition: _transition,
                 ),
               ],
             );
@@ -220,42 +324,14 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 
   Widget _preview(AppLocalizations l) {
-    final video = c.activeVideo;
-    return GestureDetector(
-      onTap: c.togglePlay,
-      child: Container(
-        height: 330,
-        color: Colors.black,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            if (video != null)
-              // The frame has the shape of the exported video; other clips are fitted inside it.
-              AspectRatio(
-                aspectRatio: c.frameAspect,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Center(
-                      child: AspectRatio(aspectRatio: video.value.aspectRatio, child: VideoPlayer(video)),
-                    ),
-                    IgnorePointer(
-                      child: CustomPaint(
-                        painter: TextOverlayPainter(
-                          texts: [for (final t in c.visibleTexts) t.text],
-                          captions: [for (final t in c.visibleCaptions) t.text],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            else if (_ready && c.project.clips.isEmpty)
-              Text(l.addVideoToStart, style: const TextStyle(color: KadrColors.textSecondary))
-            else if (!_ready)
-              const CircularProgressIndicator(color: KadrColors.accent),
-          ],
-        ),
+    return ColoredBox(
+      color: Colors.black,
+      child: Center(
+        child: !_ready
+            ? const CircularProgressIndicator(color: KadrColors.accent)
+            : c.project.clips.isEmpty
+                ? Text(l.addVideoToStart, style: const TextStyle(color: KadrColors.textSecondary))
+                : Preview(controller: c),
       ),
     );
   }
@@ -342,6 +418,55 @@ class _ExportDialog extends StatelessWidget {
   }
 }
 
+/// Shown when the video is in the gallery.
+class _SavedSheet extends StatelessWidget {
+  const _SavedSheet({required this.path});
+
+  final String path;
+
+  Future<void> _share(BuildContext context) async {
+    // An iPad opens the share window next to this place.
+    final box = context.findRenderObject()! as RenderBox;
+    await SharePlus.instance.share(ShareParams(
+      files: [XFile(path, mimeType: 'video/mp4')],
+      sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.check_circle, color: KadrColors.accent, size: 44),
+            const SizedBox(height: 10),
+            Text(l.exportSaved, style: const TextStyle(fontSize: 16)),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Builder(
+                  builder: (context) => FilledButton.icon(
+                    onPressed: () => _share(context),
+                    icon: const Icon(Icons.ios_share, size: 18),
+                    label: Text(l.share),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                TextButton(onPressed: () => Navigator.pop(context), child: Text(l.done)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _TextEditResult {
   _TextEditResult({this.item, this.delete = false});
 
@@ -363,6 +488,11 @@ class _TextEditSheetState extends State<_TextEditSheet> {
   late final TextEditingController _text = TextEditingController(text: widget.item.text)
     ..selection = TextSelection(baseOffset: 0, extentOffset: widget.item.text.length);
   late double _duration = widget.item.duration;
+  late double _size = widget.item.size;
+  late int _color = widget.item.color;
+  late bool _boxed = widget.item.boxed;
+
+  static const _colors = [0xFFFFFFFF, 0xFF000000, 0xFFFFD60A, 0xFFFF9F0A, 0xFFFF453A, 0xFFFF85BF, 0xFFB9A6FF, 0xFF64D2FF, 0xFF30D158];
 
   @override
   void dispose() {
@@ -397,7 +527,12 @@ class _TextEditSheetState extends State<_TextEditSheet> {
                     onPressed: () => Navigator.pop(
                       context,
                       _TextEditResult(
-                        item: TextItem(id: widget.item.id, text: _text.text, start: widget.item.start, duration: _duration),
+                        item: TextItem.fromJson(widget.item.toJson())
+                          ..text = _text.text
+                          ..duration = _duration
+                          ..size = _size
+                          ..color = _color
+                          ..boxed = _boxed,
                       ),
                     ),
                   ),
@@ -417,6 +552,57 @@ class _TextEditSheetState extends State<_TextEditSheet> {
                 ),
               ),
               const SizedBox(height: 12),
+              Row(
+                children: [
+                  for (final color in _colors)
+                    Expanded(
+                      child: Semantics(
+                        button: true,
+                        selected: color == _color,
+                        label: l.color,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => setState(() => _color = color),
+                          child: Center(
+                            child: Container(
+                              width: 28,
+                              height: 28,
+                              margin: const EdgeInsets.symmetric(vertical: 8),
+                              decoration: BoxDecoration(
+                                color: Color(color),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: color == _color ? KadrColors.accent : KadrColors.line,
+                                  width: color == _color ? 3 : 1,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l.textBox, style: const TextStyle(fontSize: 14, color: KadrColors.textSecondary)),
+                value: _boxed,
+                onChanged: (v) => setState(() => _boxed = v),
+              ),
+              Row(
+                children: [
+                  Text(l.size, style: const TextStyle(color: KadrColors.textSecondary)),
+                  Expanded(
+                    child: Slider(
+                      value: _size.clamp(TextItem.minSize, TextItem.maxSize).toDouble(),
+                      min: TextItem.minSize,
+                      max: TextItem.maxSize,
+                      onChanged: (v) => setState(() => _size = v),
+                    ),
+                  ),
+                  Text('${(_size * 100).round()}%'),
+                ],
+              ),
               Row(
                 children: [
                   Text(l.duration, style: const TextStyle(color: KadrColors.textSecondary)),

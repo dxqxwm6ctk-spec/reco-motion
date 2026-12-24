@@ -1,22 +1,34 @@
 package com.alhasan.recomotion
 
+import android.app.Activity
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.net.Uri
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.view.WindowManager
 import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.ChannelMixingAudioProcessor
+import androidx.media3.common.audio.ChannelMixingMatrix
+import androidx.media3.common.audio.SpeedChangingAudioProcessor
+import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BitmapOverlay
+import androidx.media3.effect.MatrixTransformation
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
+import androidx.media3.effect.RgbMatrix
+import androidx.media3.effect.TimestampAdjustment
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
@@ -33,10 +45,11 @@ import kotlin.concurrent.thread
 
 /** Joins clips, mixes audio, draws text images on top and saves the MP4 to the gallery. */
 @OptIn(UnstableApi::class)
-class VideoExporter(private val context: Context, messenger: BinaryMessenger) :
+class VideoExporter(private val activity: Activity, messenger: BinaryMessenger) :
     MethodChannel.MethodCallHandler {
 
     private val channel = MethodChannel(messenger, "recomotion/export").also { it.setMethodCallHandler(this) }
+    private val context: Context = activity.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private var transformer: Transformer? = null
     private var pending: MethodChannel.Result? = null
@@ -66,8 +79,15 @@ class VideoExporter(private val context: Context, messenger: BinaryMessenger) :
         channel.setMethodCallHandler(null)
     }
 
+    /** The screen stays on, because the phone stops the export when it sleeps. */
+    private fun keepAwake(on: Boolean) {
+        val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        if (on) activity.window.addFlags(flag) else activity.window.clearFlags(flag)
+    }
+
     private fun finish(reply: (MethodChannel.Result) -> Unit) {
         transformer = null
+        keepAwake(false)
         pending?.let(reply)
         pending = null
     }
@@ -78,6 +98,7 @@ class VideoExporter(private val context: Context, messenger: BinaryMessenger) :
             return
         }
         pending = result
+        keepAwake(true)
         try {
             val output = File(call.argument<String>("output")!!)
             val composition = compose(call)
@@ -110,15 +131,24 @@ class VideoExporter(private val context: Context, messenger: BinaryMessenger) :
         val audio = call.argument<List<Map<String, Any>>>("audio")!!
         val overlays = call.argument<List<Map<String, Any>>>("overlays")!!
 
+        val transitions = call.argument<List<Map<String, Any>>>("transitions") ?: emptyList()
+        val layout = if (call.argument<Boolean>("fill") == true) {
+            Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
+        } else {
+            Presentation.LAYOUT_SCALE_TO_FIT
+        }
+
         // Declaring both track types fills in silence for clips that have no sound.
         val video = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_VIDEO))
+        var startUs = 0L
         for (clip in clips) {
-            val fit = Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT)
-            video.addItem(
-                EditedMediaItem.Builder(media(clip, seconds(clip, "start"), seconds(clip, "end")))
-                    .setEffects(Effects(emptyList(), listOf(fit)))
-                    .build(),
-            )
+            val effects = mutableListOf<Effect>(Presentation.createForWidthAndHeight(width, height, layout))
+            (clip["matrix"] as? List<*>)?.let { rows ->
+                val matrix = colorMatrix(rows.map { (it as Number).toFloat() })
+                effects.add(RgbMatrix { _, _ -> matrix })
+            }
+            video.addItem(clipItem(clip, effects, startUs))
+            startUs += ((seconds(clip, "end") - seconds(clip, "start")) / seconds(clip, "speed") * 1_000_000).toLong()
         }
 
         val sequences = mutableListOf(video.build())
@@ -127,18 +157,98 @@ class VideoExporter(private val context: Context, messenger: BinaryMessenger) :
             val gapUs = (seconds(item, "start") * 1_000_000).toLong()
             if (gapUs > 0) sequence.addGap(gapUs)
             sequence.addItem(
-                EditedMediaItem.Builder(media(item, 0.0, seconds(item, "duration"))).setRemoveVideo(true).build(),
+                EditedMediaItem.Builder(media(item, seconds(item, "from"), seconds(item, "from") + seconds(item, "duration")))
+                    .setRemoveVideo(true)
+                    .setEffects(Effects(volume(item), emptyList()))
+                    .build(),
             )
             sequences.add(sequence.build())
         }
 
         val builder = Composition.Builder(sequences)
             .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
-        if (overlays.isNotEmpty()) {
-            val text = TimedOverlay(overlays, width, height)
-            builder.setEffects(Effects(emptyList(), listOf(OverlayEffect(listOf(text)))))
+        // These use the time of the whole video, so they cannot be put on the clips.
+        val effects = mutableListOf<Effect>()
+        if (transitions.isNotEmpty()) {
+            effects.add(transitionZoom(transitions))
+            effects.add(transitionColor(transitions))
         }
+        if (overlays.isNotEmpty()) effects.add(OverlayEffect(listOf(TimedOverlay(overlays, width, height))))
+        if (effects.isNotEmpty()) builder.setEffects(Effects(emptyList(), effects))
         return builder.build()
+    }
+
+    /** [startUs] is where the clip starts in the finished video. */
+    private fun clipItem(clip: Map<String, Any>, effects: List<Effect>, startUs: Long): EditedMediaItem {
+        val start = seconds(clip, "start")
+        val end = seconds(clip, "end")
+        if (clip["image"] == true) {
+            val photo = MediaItem.Builder()
+                .setUri(Uri.fromFile(File(clip["path"] as String)))
+                .setImageDurationMs(((end - start) * 1000).toLong())
+                .build()
+            return EditedMediaItem.Builder(photo).setFrameRate(30).setEffects(Effects(emptyList(), effects)).build()
+        }
+        val item = EditedMediaItem.Builder(media(clip, start, end))
+        val speed = seconds(clip, "speed").toFloat()
+        if (speed == 1f) return item.setEffects(Effects(volume(clip), effects)).build()
+
+        val provider = object : SpeedProvider {
+            override fun getSpeed(timeUs: Long) = speed
+            override fun getNextSpeedChangeTimeUs(timeUs: Long) = C.TIME_UNSET
+        }
+        // Not setSpeed(): it divides the time since the start of the whole video, which moves
+        // every clip but the first to the wrong place. Sound is counted from the clip's start.
+        val pictures = TimestampAdjustment({ timeUs, done ->
+            done.onTimestamp(startUs + ((timeUs - startUs) / speed.toDouble()).toLong())
+        }, provider)
+        return item
+            .setEffects(Effects(listOf(SpeedChangingAudioProcessor(provider)) + volume(clip), listOf(pictures) + effects))
+            .build()
+    }
+
+    /** Nothing at full volume, so ordinary sound is left untouched. */
+    private fun volume(item: Map<String, Any>): List<AudioProcessor> {
+        val volume = seconds(item, "volume").toFloat()
+        if (volume == 1f) return emptyList()
+        val mixer = ChannelMixingAudioProcessor()
+        for (channels in 1..2) {
+            mixer.putChannelMixingMatrix(ChannelMixingMatrix.createForConstantGain(channels, channels).scaleBy(volume))
+        }
+        return listOf(mixer)
+    }
+
+    /** From rows of red, green, blue and offset to the column order OpenGL wants. */
+    private fun colorMatrix(rows: List<Float>) = FloatArray(16).also { m ->
+        for (row in 0..2) for (column in 0..3) m[column * 4 + row] = rows[row * 4 + column]
+        m[15] = 1f
+    }
+
+    /** The transition at [timeUs] and its strength from 0 to 1. Same as TransitionSpan in Dart. */
+    private fun transitionAt(transitions: List<Map<String, Any>>, timeUs: Long): Pair<String, Float> {
+        val t = timeUs / 1_000_000.0
+        for (item in transitions) {
+            val start = seconds(item, "start")
+            val cut = seconds(item, "cut")
+            val end = seconds(item, "end")
+            if (t <= start || t >= end) continue
+            val amount = if (t < cut) (t - start) / (cut - start) else (end - t) / (end - cut)
+            return (item["kind"] as String) to amount.toFloat()
+        }
+        return "none" to 0f
+    }
+
+    private fun transitionZoom(transitions: List<Map<String, Any>>) = MatrixTransformation { timeUs ->
+        val (kind, amount) = transitionAt(transitions, timeUs)
+        val scale = if (kind == "zoom") 1 + 0.5f * amount * amount else 1f
+        Matrix().apply { setScale(scale, scale) }
+    }
+
+    private fun transitionColor(transitions: List<Map<String, Any>>) = RgbMatrix { timeUs, _ ->
+        val (kind, amount) = transitionAt(transitions, timeUs)
+        val keep = if (kind == "fade" || kind == "flash") 1 - amount else 1f
+        val white = if (kind == "flash") amount else 0f
+        colorMatrix(listOf(keep, 0f, 0f, white, 0f, keep, 0f, white, 0f, 0f, keep, white))
     }
 
     private fun seconds(map: Map<String, Any>, key: String) = (map[key] as Number).toDouble()

@@ -19,7 +19,7 @@ void main() {
       TextItem(text: 'a', start: 1, duration: 3),
       TextItem(text: 'b', start: 3, duration: 2),
     ]));
-    expect([for (final s in spans) (s.start, s.end, s.texts.join())], [(1.0, 3.0, 'a'), (3.0, 4.0, 'ab'), (4.0, 5.0, 'b')]);
+    expect([for (final s in spans) (s.start, s.end, [for (final t in s.texts) t.text].join())], [(1.0, 3.0, 'a'), (3.0, 4.0, 'ab'), (4.0, 5.0, 'b')]);
   });
 
   test('texts past the end are cut to the video length', () {

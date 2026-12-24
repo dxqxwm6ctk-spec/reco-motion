@@ -4,12 +4,18 @@
 // folder the app can read:
 //   flutter test integration_test --dart-define=MEDIA_DIR=/data/local/tmp/reco
 import 'dart:io';
+import 'dart:ui' as ui;
 
+import 'package:cross_file/cross_file.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:kadr/models/looks.dart';
 import 'package:kadr/models/project.dart';
 import 'package:kadr/services/exporter.dart';
 import 'package:kadr/services/media_library.dart';
+import 'package:video_player/video_player.dart';
+
+import 'captions_test.dart' as captions;
 
 const _media = String.fromEnvironment('MEDIA_DIR');
 
@@ -59,6 +65,55 @@ void main() {
       _step('export saved to the gallery');
     });
   });
+
+  testWidgets('exports photos, speed, filters, transitions and volume together', (tester) async {
+    await tester.runAsync(() async {
+      final p = await project();
+      // A photo: green on the left, white on the right.
+      final recorder = ui.PictureRecorder();
+      ui.Canvas(recorder)
+        ..drawRect(const ui.Rect.fromLTWH(0, 0, 300, 300), ui.Paint()..color = const ui.Color(0xFF00FF00))
+        ..drawRect(const ui.Rect.fromLTWH(300, 0, 300, 300), ui.Paint()..color = const ui.Color(0xFFFFFFFF));
+      final image = await recorder.endRecording().toImage(600, 300);
+      final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      final photo = File('${Directory.systemTemp.path}/photo.png');
+      await photo.writeAsBytes(png!.buffer.asUint8List());
+      final photos = await MediaLibrary.importClips([XFile(photo.path)]);
+      expect(photos.single.isImage, isTrue);
+
+      p.clips
+        ..clear()
+        ..addAll([
+          photos.single..trimEnd(1),
+          VideoClip(fileName: 'a.mp4', sourceStart: 0, sourceEnd: 3, speed: 1.5, volume: 0.3, look: Look.mono,
+              transition: ClipTransition.fade),
+          VideoClip(fileName: 'b.mp4', sourceStart: 0, sourceEnd: 1, speed: 0.5, transition: ClipTransition.flash),
+          VideoClip(fileName: 'a.mp4', sourceStart: 1, sourceEnd: 2, look: Look.warm, transition: ClipTransition.zoom),
+        ]);
+      p.audio.single
+        ..trimStart(1)
+        ..volume = 0.5;
+      p.texts
+        ..clear()
+        ..add(TextItem(text: 'ملوّن', start: 1.5, duration: 1, x: 0.5, y: 0.5, size: 2, color: 0xFFFFD60A, boxed: true));
+      p
+        ..shape = FrameShape.square
+        ..fill = true;
+      expect(p.duration, closeTo(6, 0.001));
+      _step('all features start');
+      final file = await Exporter().run(p, aspect: 1, resolution: '720p', onProgress: (_) {});
+      final player = VideoPlayerController.file(File(file));
+      await player.initialize();
+      final seconds = player.value.duration.inMilliseconds / 1000;
+      await player.dispose();
+      _step('all features length $seconds');
+      expect(seconds, closeTo(6, 0.15));
+      _step('all features saved');
+    });
+  });
+
+  // The iOS workflow tests captions in the same app, because every build takes long.
+  if (const bool.hasEnvironment('WORDS')) captions.main();
 
   testWidgets('cancel stops the export', (tester) async {
     await tester.runAsync(() async {

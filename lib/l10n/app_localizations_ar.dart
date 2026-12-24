@@ -13,7 +13,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get appName => 'RECO MOTION';
 
   @override
-  String get importing => 'جارٍ استيراد الفيديو…';
+  String get importing => 'جارٍ الاستيراد…';
 
   @override
   String get newProject => 'مشروع جديد';
@@ -40,7 +40,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get export => 'تصدير';
 
   @override
-  String get addVideoToStart => 'أضف فيديو للبدء';
+  String get addVideoToStart => 'أضف فيديو أو صورة للبدء';
 
   @override
   String get undo => 'تراجع';
@@ -123,4 +123,173 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get linkFailed => 'تعذّر فتح الصفحة.';
+
+  @override
+  String get captionsTrack => 'مسار الترجمة';
+
+  @override
+  String get autoCaptions => 'ترجمة تلقائية';
+
+  @override
+  String get captions => 'ترجمة';
+
+  @override
+  String get speed => 'السرعة';
+
+  @override
+  String get volume => 'الصوت';
+
+  @override
+  String get filter => 'فلتر';
+
+  @override
+  String get transition => 'انتقال';
+
+  @override
+  String get moveEarlier => 'قدّم المقطع';
+
+  @override
+  String get moveLater => 'أخّر المقطع';
+
+  @override
+  String get format => 'المقاس';
+
+  @override
+  String get fillFrame => 'ملء الإطار';
+
+  @override
+  String get fillFrameHint => 'يقص الأطراف بدل إظهار حواف سوداء.';
+
+  @override
+  String get shapeOriginal => 'الأصلي';
+
+  @override
+  String get lookNone => 'بدون';
+
+  @override
+  String get lookVivid => 'زاهٍ';
+
+  @override
+  String get lookWarm => 'دافئ';
+
+  @override
+  String get lookCool => 'بارد';
+
+  @override
+  String get lookMono => 'أبيض وأسود';
+
+  @override
+  String get lookVintage => 'قديم';
+
+  @override
+  String get lookDrama => 'درامي';
+
+  @override
+  String get transitionNone => 'بدون';
+
+  @override
+  String get transitionFade => 'تلاشي';
+
+  @override
+  String get transitionFlash => 'وميض';
+
+  @override
+  String get transitionZoom => 'تقريب';
+
+  @override
+  String get transitionFirst =>
+      'الانتقال يكون بين مقطعين. اختر مقطعًا بعد الأول.';
+
+  @override
+  String get size => 'الحجم';
+
+  @override
+  String get textBox => 'خلفية';
+
+  @override
+  String get color => 'اللون';
+
+  @override
+  String get rename => 'إعادة تسمية';
+
+  @override
+  String get duplicate => 'نسخ المشروع';
+
+  @override
+  String get share => 'مشاركة';
+
+  @override
+  String copyOf(String name) {
+    return '$name - نسخة';
+  }
+
+  @override
+  String get recordVoice => 'سجّل صوتك';
+
+  @override
+  String get chooseFile => 'اختر ملفًا صوتيًا';
+
+  @override
+  String get recordHint => 'يعمل الفيديو بدون صوت بينما تتكلم.';
+
+  @override
+  String get startRecording => 'ابدأ التسجيل';
+
+  @override
+  String get stopRecording => 'إيقاف';
+
+  @override
+  String get recording => 'تسجيل صوتي';
+
+  @override
+  String get micDenied =>
+      'اسمح لـ RECO MOTION باستخدام الميكروفون من الإعدادات.';
+
+  @override
+  String get recordFailed => 'لم ينجح التسجيل. حاول مرة أخرى.';
+
+  @override
+  String get captionsHint => 'يكتب هاتفك الكلام بنفسه، والصوت لا يغادره.';
+
+  @override
+  String get captionsAuto => 'تلقائي';
+
+  @override
+  String get captionsFast => 'سريع';
+
+  @override
+  String get captionsAccurate => 'أدق، وأفضل للعربية';
+
+  @override
+  String get captionsReady => 'جاهز';
+
+  @override
+  String captionsDownloadSize(int mb) {
+    return 'ينزّل $mb ميغابايت مرة واحدة';
+  }
+
+  @override
+  String get captionsStart => 'اكتب الترجمة';
+
+  @override
+  String get captionsAgain => 'اكتبها من جديد واستبدل الحالية';
+
+  @override
+  String get captionsDelete => 'حذف كل الترجمة';
+
+  @override
+  String get captionsDownloading => 'جارٍ تنزيل نموذج الكلام…';
+
+  @override
+  String get captionsListening => 'جارٍ كتابة الترجمة…';
+
+  @override
+  String get captionsNoSpeech => 'لم يُعثر على كلام.';
+
+  @override
+  String get captionsFailed => 'تعذّرت كتابة الترجمة.';
+
+  @override
+  String get captionsDownloadFailed =>
+      'فشل التنزيل. تحقق من الإنترنت والمساحة الفارغة.';
 }

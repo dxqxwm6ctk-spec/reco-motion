@@ -15,6 +15,8 @@ class Thumbnails {
 
   /// Frame of [fileName] near [seconds]. Rounded to a quarter second so nearby frames are reused.
   static Future<File?> frame(String fileName, double seconds, {int size = 160}) {
+    // Photos are always PNG files.
+    if (fileName.endsWith('.png')) return _pending.putIfAbsent(fileName, () async => File(MediaLibrary.pathFor(fileName)));
     final ms = ((seconds * 4).round() * 250).clamp(0, 1 << 31).toInt();
     final key = '${fileName}_${ms}_$size';
     return _pending.putIfAbsent(key, () => _make(fileName, ms, size, key));

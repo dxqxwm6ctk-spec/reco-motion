@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreImage
 
 // Runs the app's exporter on clips like the ones an iPhone records.
 // Usage: export_cases MEDIA_DIR
@@ -63,6 +64,68 @@ for (label, files, music) in cases {
     }
     try? FileManager.default.removeItem(at: out)
   }
+}
+// Every editing feature in one video: a photo, speed, volume, a filter and the three transitions.
+do {
+  let photo = dir.appendingPathComponent("photo.png")
+  let green = CIImage(color: CIColor(red: 0, green: 1, blue: 0)).cropped(to: CGRect(x: 0, y: 0, width: 600, height: 300))
+  try CIContext().writePNGRepresentation(of: green, to: photo, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)
+  let out = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).mp4")
+  func clip(_ f: String, _ a: Double, _ b: Double) -> X.Clip { .init(url: dir.appendingPathComponent(f), start: a, end: b) }
+  var slow = clip("hdr.mov", 0, 1)
+  slow.speed = 0.5
+  slow.volume = 0.3
+  slow.matrix = [0.2126, 0.7152, 0.0722, 0, 0.2126, 0.7152, 0.0722, 0, 0.2126, 0.7152, 0.0722, 0]
+  var fast = clip("h264.mp4", 0, 2)
+  fast.speed = 2
+  var still = clip("photo.png", 0, 1.5)
+  still.isImage = true
+  // Photo 0-1.5, slow 1.5-3.5, fast 3.5-4.5, photo 4.5-6.
+  let session = try await X.makeSession(
+    .init(
+      output: out, size: CGSize(width: 1080, height: 1080), clips: [still, slow, fast, still],
+      audio: [.init(url: dir.appendingPathComponent("music.mp3"), start: 1, duration: 2, from: 0.5, volume: 0.4)],
+      overlays: [], fill: true,
+      transitions: [
+        .init(kind: "fade", start: 1.1, cut: 1.5, end: 1.9), .init(kind: "flash", start: 3.1, cut: 3.5, end: 3.9),
+        .init(kind: "zoom", start: 4.1, cut: 4.5, end: 4.9),
+      ]))
+  try await X.run(session)
+  let done = AVURLAsset(url: out)
+  let length = try await done.load(.duration).seconds
+  let generator = AVAssetImageGenerator(asset: done)
+  generator.requestedTimeToleranceBefore = .zero
+  generator.requestedTimeToleranceAfter = .zero
+  func pixel(_ t: Double) async throws -> [Int] {
+    let image = try await generator.image(at: CMTime(seconds: t, preferredTimescale: 600)).image
+    var p = [UInt8](repeating: 0, count: 4)
+    let c = CGContext(
+      data: &p, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    // One pixel near the top, which is only covered because the photo fills the frame.
+    c.draw(image, in: CGRect(x: -CGFloat(image.width) / 2, y: -CGFloat(image.height) * 0.95, width: CGFloat(image.width), height: CGFloat(image.height)))
+    return p[0..<3].map(Int.init)
+  }
+  func check(_ name: String, _ ok: Bool, _ value: Any) {
+    print("\(ok ? "OK  " : "FAIL") features: \(name) \(value)")
+    if !ok { failed += 1 }
+  }
+  check("length", abs(length - 6) < 0.1, length)
+  let still1 = try await pixel(0.5)
+  check("photo is green and fills", still1[1] > 200 && still1[0] < 90 && still1[2] < 90, still1)
+  let half = try await pixel(1.3)
+  check("half faded", half[1] > 90 && half[1] < 165, half)
+  let dark = try await pixel(1.5)
+  check("black at the cut", dark.max()! < 25, dark)
+  let gray = try await pixel(2.5)
+  check("filter is gray", gray.max()! - gray.min()! < 12, gray)
+  let white = try await pixel(3.5)
+  check("white at the cut", white.min()! > 230, white)
+  let last = try await pixel(5.5)
+  check("last photo", last[1] > 200 && last[0] < 90, last)
+} catch {
+  failed += 1
+  print("FAIL features: \(describe(error))")
 }
 print("failed: \(failed)")
 exit(failed == 0 ? 0 : 1)

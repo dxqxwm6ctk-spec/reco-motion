@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../editor/text_overlay.dart';
+import '../models/looks.dart';
 import '../models/project.dart';
 import 'media_library.dart';
 
@@ -15,8 +16,8 @@ class OverlaySpan {
 
   final double start;
   final double end;
-  final List<String> texts;
-  final List<String> captions;
+  final List<TextItem> texts;
+  final List<TextItem> captions;
 }
 
 class ExportCancelled implements Exception {
@@ -51,8 +52,8 @@ class Exporter {
       final start = sorted[i];
       final end = sorted[i + 1];
       final middle = (start + end) / 2;
-      List<String> visible(List<TextItem> items) =>
-          [for (final t in items) if (t.isVisibleAt(middle) && t.text.trim().isNotEmpty) t.text];
+      List<TextItem> visible(List<TextItem> items) =>
+          [for (final t in items) if (t.isVisibleAt(middle) && t.text.trim().isNotEmpty) t];
       final texts = visible(p.texts);
       final captions = visible(p.captions);
       if (texts.isEmpty && captions.isEmpty) continue;
@@ -70,8 +71,9 @@ class Exporter {
     return aspect >= 1 ? (long, short) : (short, long);
   }
 
-  /// Exports [project]. [onProgress] gets values from 0 to 1.
-  Future<void> run(
+  /// Exports [project] and returns the file, which stays until the next export so it can
+  /// be shared. [onProgress] gets values from 0 to 1.
+  Future<String> run(
     Project project, {
     required double aspect,
     required String resolution,
@@ -84,6 +86,8 @@ class Exporter {
     await dir.create(recursive: true);
 
     Timer? timer;
+    var saved = false;
+    final output = '${dir.path}/RECO MOTION ${DateTime.now().millisecondsSinceEpoch}.mp4';
     try {
       final overlays = <Map<String, Object>>[];
       for (final span in overlaySpans(project)) {
@@ -101,13 +105,22 @@ class Exporter {
 
       final total = project.duration;
       await _channel.invokeMethod<void>('export', {
-        'output': '${dir.path}/RECO MOTION ${DateTime.now().millisecondsSinceEpoch}.mp4',
+        'output': output,
         'width': width,
         'height': height,
         'clips': [
           for (final c in project.clips)
             if (c.duration > 0)
-              {'path': MediaLibrary.pathFor(c.fileName), 'start': c.sourceStart, 'end': c.sourceEnd},
+              {
+                'path': MediaLibrary.pathFor(c.fileName),
+                'image': c.isImage,
+                // A photo only has a length.
+                'start': c.isImage ? 0.0 : c.sourceStart,
+                'end': c.isImage ? c.duration : c.sourceEnd,
+                'speed': c.isImage ? 1.0 : c.speed,
+                'volume': c.volume,
+                if (c.look != Look.none) 'matrix': c.look.matrix,
+              },
         ],
         'audio': [
           for (final a in project.audio)
@@ -115,18 +128,27 @@ class Exporter {
               {
                 'path': MediaLibrary.pathFor(a.fileName),
                 'start': a.start,
+                'from': a.sourceStart,
+                'volume': a.volume,
                 'duration': a.duration < total - a.start ? a.duration : total - a.start,
               },
         ],
         'overlays': overlays,
+        'fill': project.fill,
+        'transitions': [
+          for (final t in project.transitions)
+            {'kind': t.kind.name, 'start': t.start, 'cut': t.cut, 'end': t.end},
+        ],
       });
+      saved = true;
+      return output;
     } on PlatformException catch (e) {
       if (e.code == 'cancelled') throw const ExportCancelled();
       if (e.code == 'photosDenied') throw const PhotosDenied();
       rethrow;
     } finally {
       timer?.cancel();
-      if (await dir.exists()) await dir.delete(recursive: true);
+      if (!saved && await dir.exists()) await dir.delete(recursive: true);
     }
   }
 

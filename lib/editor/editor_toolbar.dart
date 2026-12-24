@@ -6,7 +6,7 @@ import '../theme.dart';
 import '../widgets/tool_button.dart';
 import 'editor_controller.dart';
 
-/// Bottom tool bar. Shows clip tools while a clip is selected, otherwise the main tools.
+/// Bottom tool bar. Shows the tools of the selected item, otherwise the main tools.
 class EditorToolbar extends StatelessWidget {
   const EditorToolbar({
     super.key,
@@ -14,35 +14,72 @@ class EditorToolbar extends StatelessWidget {
     required this.onSplit,
     required this.onAddAudio,
     required this.onAddText,
+    required this.onEditText,
+    required this.onCaptions,
+    required this.onFormat,
+    required this.onVolume,
+    required this.onSpeed,
+    required this.onFilter,
+    required this.onTransition,
   });
 
   final EditorController controller;
   final VoidCallback onSplit;
   final void Function(AudioKind) onAddAudio;
   final VoidCallback onAddText;
+  final void Function(TextItem) onEditText;
+  final VoidCallback onCaptions;
+  final VoidCallback onFormat;
+  final VoidCallback onVolume;
+  final void Function(VideoClip) onSpeed;
+  final void Function(VideoClip) onFilter;
+  final void Function(VideoClip) onTransition;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final clipSelected = controller.selectedClip != null;
+    final c = controller;
+    final clip = c.selectedClip;
+    final audio = c.selectedAudio;
+    final text = c.selectedText;
 
-    final tools = clipSelected
+    final split = ToolButton(label: l.split, icon: Icons.vertical_split_outlined, onTap: onSplit);
+    final volume = ToolButton(label: l.volume, icon: Icons.volume_up_outlined, onTap: onVolume);
+    final index = clip == null ? -1 : c.project.clips.indexOf(clip);
+
+    final tools = clip != null || audio != null || text != null
         ? <Widget>[
             IconButton(
               tooltip: l.backToTools,
-              onPressed: controller.clearSelection,
+              onPressed: c.clearSelection,
               icon: const Icon(Icons.chevron_left, color: KadrColors.text),
             ),
             Container(width: 1, height: 36, color: KadrColors.line),
-            ToolButton(label: l.split, icon: Icons.vertical_split_outlined, onTap: onSplit),
-            ToolButton(label: l.delete, icon: Icons.delete_outline, onTap: controller.deleteSelectedClip),
+            if (clip != null) ...[
+              split,
+              if (!clip.isImage) ...[
+                ToolButton(label: l.speed, icon: Icons.speed, onTap: () => onSpeed(clip)),
+                volume,
+              ],
+              ToolButton(label: l.filter, icon: Icons.auto_awesome_outlined, onTap: () => onFilter(clip)),
+              ToolButton(label: l.transition, icon: Icons.compare_arrows, onTap: () => onTransition(clip)),
+              if (index > 0)
+                ToolButton(label: l.moveEarlier, icon: Icons.west, onTap: () => c.moveClip(clip.id, index - 1)),
+              if (index < c.project.clips.length - 1)
+                ToolButton(label: l.moveLater, icon: Icons.east, onTap: () => c.moveClip(clip.id, index + 1)),
+            ],
+            if (audio != null) volume,
+            if (text != null) ToolButton(label: l.edit, icon: Icons.edit_outlined, onTap: () => onEditText(text)),
+            ToolButton(label: l.delete, icon: Icons.delete_outline, onTap: c.deleteSelected),
           ]
         : <Widget>[
-            ToolButton(label: l.edit, icon: Icons.content_cut, onTap: controller.selectClipUnderPlayhead),
-            ToolButton(label: l.split, icon: Icons.vertical_split_outlined, onTap: onSplit),
+            ToolButton(label: l.edit, icon: Icons.content_cut, onTap: c.selectClipUnderPlayhead),
+            split,
             ToolButton(label: l.music, icon: Icons.music_note_outlined, onTap: () => onAddAudio(AudioKind.music)),
             ToolButton(label: l.voiceover, icon: Icons.mic_none, onTap: () => onAddAudio(AudioKind.voiceover)),
             ToolButton(label: l.text, icon: Icons.text_fields, onTap: onAddText),
+            ToolButton(label: l.captions, icon: Icons.closed_caption_outlined, onTap: onCaptions),
+            ToolButton(label: l.format, icon: Icons.aspect_ratio, onTap: onFormat),
           ];
 
     return Container(

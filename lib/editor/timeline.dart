@@ -1,9 +1,12 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
+import '../models/looks.dart';
 import '../models/project.dart';
 import '../services/thumbnails.dart';
 import '../theme.dart';
@@ -11,7 +14,9 @@ import 'editor_controller.dart';
 
 /// Multi-track timeline: ruler, video, voiceover, music, text and captions.
 /// The playhead stays in the centre and the tracks move under it.
-/// One finger scrubs, two fingers zoom, tap a clip to select it.
+/// One finger scrubs, two fingers zoom, tap an item to select it. A selected item has
+/// handles to cut its ends; a selected sound or text can be dragged, and any clip can be
+/// held and dragged to another place in the order.
 class Timeline extends StatefulWidget {
   const Timeline({
     super.key,
@@ -20,6 +25,7 @@ class Timeline extends StatefulWidget {
     required this.onAddAudio,
     required this.onAddText,
     required this.onEditText,
+    required this.onAddCaptions,
   });
 
   final EditorController controller;
@@ -27,6 +33,10 @@ class Timeline extends StatefulWidget {
   final void Function(AudioKind kind) onAddAudio;
   final VoidCallback onAddText;
   final void Function(TextItem item) onEditText;
+  final VoidCallback onAddCaptions;
+
+  /// Height of all tracks together.
+  static const height = 236.0;
 
   @override
   State<Timeline> createState() => _TimelineState();
@@ -89,14 +99,15 @@ class _TimelineState extends State<Timeline> {
                       const SizedBox(height: 6),
                       _row(34, laneWidth, _TrackHeader(icon: Icons.mic, color: KadrColors.voiceStroke, label: l.voiceoverTrack),
                           _AudioLane(controller: c, kind: AudioKind.voiceover, offset: offset, pps: pps,
-                              addLabel: l.addVoiceover, onAdd: () => widget.onAddAudio(AudioKind.voiceover), deleteLabel: l.delete)),
+                              addLabel: l.addVoiceover, onAdd: () => widget.onAddAudio(AudioKind.voiceover))),
                       const SizedBox(height: 6),
                       _row(34, laneWidth, _TrackHeader(icon: Icons.music_note, color: KadrColors.musicStroke, label: l.musicTrack),
                           _AudioLane(controller: c, kind: AudioKind.music, offset: offset, pps: pps,
-                              addLabel: l.addMusic, onAdd: () => widget.onAddAudio(AudioKind.music), deleteLabel: l.delete)),
+                              addLabel: l.addMusic, onAdd: () => widget.onAddAudio(AudioKind.music))),
                       const SizedBox(height: 6),
                       _row(30, laneWidth, _TrackHeader(icon: Icons.text_fields, color: KadrColors.textTrack, label: l.textTrack),
                           _ItemLane(
+                            controller: c,
                             items: c.project.texts,
                             offset: offset,
                             pps: pps,
@@ -105,7 +116,21 @@ class _TimelineState extends State<Timeline> {
                             fontSize: 12,
                             emptyLabel: l.addText,
                             onEmptyTap: widget.onAddText,
-                            onItemTap: widget.onEditText,
+                            onEdit: widget.onEditText,
+                          )),
+                      const SizedBox(height: 6),
+                      _row(30, laneWidth, _TrackHeader(icon: Icons.closed_caption_outlined, color: KadrColors.caption, label: l.captionsTrack),
+                          _ItemLane(
+                            controller: c,
+                            items: c.project.captions,
+                            offset: offset,
+                            pps: pps,
+                            fill: KadrColors.caption,
+                            ink: KadrColors.onCaption,
+                            fontSize: 11,
+                            emptyLabel: l.autoCaptions,
+                            onEmptyTap: widget.onAddCaptions,
+                            onEdit: widget.onEditText,
                           )),
                     ],
                   ),
@@ -242,7 +267,7 @@ class _RulerPainter extends CustomPainter {
 
 // MARK: - Video lane
 
-class _VideoLane extends StatelessWidget {
+class _VideoLane extends StatefulWidget {
   const _VideoLane({
     required this.controller,
     required this.offset,
@@ -258,33 +283,160 @@ class _VideoLane extends StatelessWidget {
   final String addLabel;
 
   @override
+  State<_VideoLane> createState() => _VideoLaneState();
+}
+
+class _VideoLaneState extends State<_VideoLane> {
+  EditorController get c => widget.controller;
+
+  // While an edge is dragged: where that edge is in the source file, before limits,
+  // and how much shorter the clip got, so its other end stays still under the finger.
+  double _edge = 0;
+  double _lengthBefore = 0;
+  String? _trimmingStart;
+
+  // While a clip is held and moved.
+  String? _movingId;
+  double _movedBy = 0;
+  int _target = 0;
+
+  void _beginTrim(VideoClip clip, {required bool start}) {
+    c.beginLive();
+    _edge = start ? clip.sourceStart : clip.sourceEnd;
+    _lengthBefore = clip.duration;
+    _trimmingStart = start ? clip.id : null;
+  }
+
+  void _trim(VideoClip clip, double dx, {required bool start}) {
+    _edge += dx / widget.pps * clip.speed;
+    c.live(() => start ? clip.trimStart(_edge) : clip.trimEnd(_edge));
+    c.peek(clip, start ? clip.sourceStart : clip.sourceEnd - 0.05);
+  }
+
+  void _endTrim(VideoClip clip, {required bool start}) {
+    _trimmingStart = null;
+    final i = c.project.clips.indexOf(clip);
+    if (i < 0) return;
+    final begin = c.project.clipStarts[i];
+    c.endLive(time: start ? begin : begin + clip.duration - 0.05);
+  }
+
+  void _beginMove(VideoClip clip) {
+    HapticFeedback.mediumImpact();
+    c.pause();
+    setState(() {
+      _movingId = clip.id;
+      _movedBy = 0;
+      _target = c.project.clips.indexOf(clip);
+    });
+  }
+
+  void _move(LongPressMoveUpdateDetails d) {
+    final box = context.findRenderObject()! as RenderBox;
+    final time = (box.globalToLocal(d.globalPosition).dx - widget.offset) / widget.pps;
+    final clips = c.project.clips;
+    final starts = c.project.clipStarts;
+    var target = 0;
+    for (var i = 0; i < clips.length; i++) {
+      if (clips[i].id != _movingId && starts[i] + clips[i].duration / 2 < time) target++;
+    }
+    setState(() {
+      _movedBy = d.offsetFromOrigin.dx;
+      _target = target;
+    });
+  }
+
+  void _endMove() {
+    final id = _movingId;
+    if (id == null) return;
+    setState(() => _movingId = null);
+    c.moveClip(id, _target);
+  }
+
+  /// Time where the held clip would be put.
+  double _dropTime(List<VideoClip> clips) {
+    var time = 0.0;
+    var left = _target;
+    for (final clip in clips) {
+      if (clip.id != _movingId && left-- == 0) return time;
+      time += clip.duration;
+    }
+    return time;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final clips = controller.project.clips;
-    final starts = controller.project.clipStarts;
+    final clips = c.project.clips;
+    final starts = c.project.clipStarts;
+    final offset = widget.offset;
+    final pps = widget.pps;
+    var shift = 0.0;
+
+    final strips = <Widget>[];
+    for (var i = 0; i < clips.length; i++) {
+      final clip = clips[i];
+      if (clip.id == _trimmingStart) shift = _lengthBefore - clip.duration;
+      final moving = clip.id == _movingId;
+      final width = math.max(4.0, clip.duration * pps - 2);
+      strips.add(Positioned(
+        key: ValueKey(clip.id),
+        left: offset + (starts[i] + shift) * pps + (moving ? _movedBy : 0),
+        top: 0,
+        bottom: 0,
+        width: width,
+        child: GestureDetector(
+          onTap: () => c.select(clip.id),
+          onLongPressStart: (_) => _beginMove(clip),
+          onLongPressMoveUpdate: _move,
+          onLongPressEnd: (_) => _endMove(),
+          onLongPressCancel: () {
+            if (_movingId != null) setState(() => _movingId = null);
+          },
+          child: Opacity(
+            opacity: moving ? 0.7 : 1,
+            child: _ClipStrip(
+              clip: clip,
+              width: width,
+              selected: c.selectedId == clip.id,
+              onTrimBegin: (start) => _beginTrim(clip, start: start),
+              onTrim: (start, dx) => _trim(clip, dx, start: start),
+              onTrimEnd: (start) => _endTrim(clip, start: start),
+            ),
+          ),
+        ),
+      ));
+    }
 
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        for (var i = 0; i < clips.length; i++)
-          Positioned(
-            left: offset + starts[i] * pps,
-            top: 0,
-            bottom: 0,
-            width: math.max(4.0, clips[i].duration * pps - 2),
-            child: GestureDetector(
-              onTap: () => controller.select(clips[i]),
-              child: _ClipStrip(
-                clip: clips[i],
-                width: math.max(4.0, clips[i].duration * pps - 2),
-                selected: controller.selectedClipId == clips[i].id,
+        ...strips,
+        for (var i = 1; i < clips.length; i++)
+          if (clips[i].transition != ClipTransition.none && _movingId == null && _trimmingStart == null)
+            Positioned(
+              left: offset + starts[i] * pps - 9,
+              top: 19,
+              child: IgnorePointer(
+                child: Container(
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(color: KadrColors.accent, borderRadius: BorderRadius.circular(5)),
+                  child: const Icon(Icons.compare_arrows, size: 13, color: KadrColors.onAccent),
+                ),
               ),
             ),
+        if (_movingId != null)
+          Positioned(
+            left: offset + _dropTime(clips) * pps - 2,
+            top: 0,
+            bottom: 0,
+            child: Container(width: 4, color: KadrColors.accent),
           ),
         Positioned(
           right: 10,
           top: 8,
           child: Tooltip(
-            message: addLabel,
+            message: widget.addLabel,
             child: Material(
               color: KadrColors.text,
               borderRadius: BorderRadius.circular(10),
@@ -292,7 +444,7 @@ class _VideoLane extends StatelessWidget {
               shadowColor: KadrColors.bg,
               child: InkWell(
                 borderRadius: BorderRadius.circular(10),
-                onTap: onAdd,
+                onTap: widget.onAdd,
                 child: const SizedBox(
                   width: 40,
                   height: 40,
@@ -309,7 +461,18 @@ class _VideoLane extends StatelessWidget {
 
 /// One clip on the video track: a strip of frames, with handles when selected.
 class _ClipStrip extends StatelessWidget {
-  const _ClipStrip({required this.clip, required this.width, required this.selected});
+  const _ClipStrip({
+    required this.clip,
+    required this.width,
+    required this.selected,
+    required this.onTrimBegin,
+    required this.onTrim,
+    required this.onTrimEnd,
+  });
+
+  final void Function(bool start) onTrimBegin;
+  final void Function(bool start, double dx) onTrim;
+  final void Function(bool start) onTrimEnd;
 
   final VideoClip clip;
   final double width;
@@ -336,7 +499,7 @@ class _ClipStrip extends StatelessWidget {
                     height: 56,
                     child: _Frame(
                       fileName: clip.fileName,
-                      seconds: clip.sourceStart + clip.duration * (i + 0.5) / count,
+                      seconds: clip.sourceAt(clip.duration * (i + 0.5) / count),
                     ),
                   ),
               ],
@@ -354,22 +517,70 @@ class _ClipStrip extends StatelessWidget {
               ),
             ),
           ),
-          const Positioned(left: 0, top: 0, bottom: 0, child: _Handle(left: true)),
-          const Positioned(right: 0, top: 0, bottom: 0, child: _Handle(left: false)),
+          for (final start in [true, false])
+            _TrimHandle(
+              left: start,
+              width: width,
+              onBegin: () => onTrimBegin(start),
+              onMove: (dx) => onTrim(start, dx),
+              onEnd: () => onTrimEnd(start),
+            ),
           Positioned(
             left: 14,
             top: 4,
-            child: Container(
+            child: IgnorePointer(child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
               decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.75), borderRadius: BorderRadius.circular(4)),
               child: Text(
-                '${clip.duration.toStringAsFixed(1)}s',
+                '${clip.duration.toStringAsFixed(1)}s${clip.speed == 1 ? '' : '  ${clip.speed}x'}',
                 style: const TextStyle(fontSize: 10, color: Colors.white),
               ),
-            ),
+            )),
           ),
         ],
       ],
+    );
+  }
+}
+
+/// A handle at one end of a selected item. The touch area is wider than what is drawn.
+class _TrimHandle extends StatelessWidget {
+  const _TrimHandle({
+    required this.left,
+    required this.width,
+    required this.onBegin,
+    required this.onMove,
+    required this.onEnd,
+  });
+
+  final bool left;
+
+  /// Width of the whole item, so the two handles never cover each other.
+  final double width;
+  final VoidCallback onBegin;
+  final void Function(double dx) onMove;
+  final VoidCallback onEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      left: left ? 0 : null,
+      right: left ? null : 0,
+      top: 0,
+      bottom: 0,
+      width: math.min(26, width / 2),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        dragStartBehavior: DragStartBehavior.down,
+        onHorizontalDragStart: (_) => onBegin(),
+        onHorizontalDragUpdate: (d) => onMove(d.delta.dx),
+        onHorizontalDragEnd: (_) => onEnd(),
+        onHorizontalDragCancel: () {},
+        child: Align(
+          alignment: left ? Alignment.centerLeft : Alignment.centerRight,
+          child: _Handle(left: left),
+        ),
+      ),
     );
   }
 }
@@ -383,6 +594,7 @@ class _Handle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: 10,
+      height: double.infinity,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.horizontal(
@@ -425,7 +637,6 @@ class _AudioLane extends StatelessWidget {
     required this.pps,
     required this.addLabel,
     required this.onAdd,
-    required this.deleteLabel,
   });
 
   final EditorController controller;
@@ -434,7 +645,6 @@ class _AudioLane extends StatelessWidget {
   final double pps;
   final String addLabel;
   final VoidCallback onAdd;
-  final String deleteLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -446,39 +656,146 @@ class _AudioLane extends StatelessWidget {
 
     return Stack(
       children: [
-        Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(color: KadrColors.lane, borderRadius: BorderRadius.circular(6)),
-          ),
-        ),
+        const _LaneBackground(),
         for (final item in items)
-          Positioned(
-            left: offset + item.start * pps,
-            top: 0,
-            bottom: 0,
-            width: math.max(4.0, item.duration * pps),
-            child: GestureDetector(
-              onLongPress: () => _confirmDelete(context, item),
-              child: _AudioBlock(item: item, fill: fill, stroke: stroke, labelColor: label),
-            ),
+          _DragBlock(
+            key: ValueKey(item.id),
+            controller: controller,
+            id: item.id,
+            offset: offset,
+            pps: pps,
+            start: () => item.start,
+            duration: () => item.duration,
+            onMove: (d) => item.start = math.max(0, item.start + d),
+            onTrimStart: item.trimStart,
+            onTrimEnd: item.trimEnd,
+            child: _AudioBlock(item: item, fill: fill, stroke: stroke, labelColor: label),
           ),
         if (items.isEmpty) _AddChip(label: addLabel, color: stroke, onTap: onAdd),
       ],
     );
   }
+}
 
-  Future<void> _confirmDelete(BuildContext context, AudioItem item) async {
-    final ok = await showModalBottomSheet<bool>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: ListTile(
-          leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
-          title: Text(deleteLabel, style: const TextStyle(color: Colors.redAccent)),
-          onTap: () => Navigator.pop(context, true),
+class _LaneBackground extends StatelessWidget {
+  const _LaneBackground();
+
+  @override
+  Widget build(BuildContext context) => Positioned.fill(
+        child: DecoratedBox(
+          decoration: BoxDecoration(color: KadrColors.lane, borderRadius: BorderRadius.circular(6)),
+        ),
+      );
+}
+
+/// A sound or text on its track. Tap to select; then drag it, or drag its ends.
+class _DragBlock extends StatefulWidget {
+  const _DragBlock({
+    super.key,
+    required this.controller,
+    required this.id,
+    required this.offset,
+    required this.pps,
+    required this.start,
+    required this.duration,
+    required this.onMove,
+    required this.onTrimStart,
+    required this.onTrimEnd,
+    required this.child,
+    this.onTapSelected,
+  });
+
+  final EditorController controller;
+  final String id;
+  final double offset;
+  final double pps;
+  final double Function() start;
+  final double Function() duration;
+
+  /// These change the item by some seconds, as far as it can go.
+  final void Function(double seconds) onMove;
+  final void Function(double seconds) onTrimStart;
+  final void Function(double seconds) onTrimEnd;
+  final VoidCallback? onTapSelected;
+  final Widget child;
+
+  @override
+  State<_DragBlock> createState() => _DragBlockState();
+}
+
+class _DragBlockState extends State<_DragBlock> {
+  // The part of the drag past a limit, so the item waits until the finger is back.
+  double _over = 0;
+
+  void _begin() {
+    _over = 0;
+    widget.controller.beginLive();
+  }
+
+  void _drag(double dx, void Function(double) change, double Function() edge) {
+    final wanted = _over + dx / widget.pps;
+    final before = edge();
+    widget.controller.live(() => change(wanted));
+    _over = wanted - (edge() - before);
+  }
+
+  void _end() => widget.controller.endLive();
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = widget.controller.selectedId == widget.id;
+    final width = math.max(4.0, widget.duration() * widget.pps - 2);
+    double end() => widget.start() + widget.duration();
+
+    return Positioned(
+      left: widget.offset + widget.start() * widget.pps,
+      top: 0,
+      bottom: 0,
+      width: width,
+      child: GestureDetector(
+        dragStartBehavior: DragStartBehavior.down,
+        onTap: () {
+          if (selected && widget.onTapSelected != null) {
+            widget.onTapSelected!();
+          } else {
+            widget.controller.select(widget.id);
+          }
+        },
+        onHorizontalDragStart: selected ? (_) => _begin() : null,
+        onHorizontalDragUpdate: selected ? (d) => _drag(d.delta.dx, widget.onMove, widget.start) : null,
+        onHorizontalDragEnd: selected ? (_) => _end() : null,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            widget.child,
+            if (selected) ...[
+              IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.white, width: 2),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                ),
+              ),
+              _TrimHandle(
+                left: true,
+                width: width,
+                onBegin: _begin,
+                onMove: (dx) => _drag(dx, widget.onTrimStart, widget.start),
+                onEnd: _end,
+              ),
+              _TrimHandle(
+                left: false,
+                width: width,
+                onBegin: _begin,
+                onMove: (dx) => _drag(dx, widget.onTrimEnd, end),
+                onEnd: _end,
+              ),
+            ],
+          ],
         ),
       ),
     );
-    if (ok == true) await controller.deleteAudio(item.id);
   }
 }
 
@@ -557,6 +874,7 @@ class _WaveformPainter extends CustomPainter {
 
 class _ItemLane extends StatelessWidget {
   const _ItemLane({
+    required this.controller,
     required this.items,
     required this.offset,
     required this.pps,
@@ -565,9 +883,10 @@ class _ItemLane extends StatelessWidget {
     required this.fontSize,
     required this.emptyLabel,
     required this.onEmptyTap,
-    required this.onItemTap,
+    required this.onEdit,
   });
 
+  final EditorController controller;
   final List<TextItem> items;
   final double offset;
   final double pps;
@@ -576,36 +895,36 @@ class _ItemLane extends StatelessWidget {
   final double fontSize;
   final String emptyLabel;
   final VoidCallback onEmptyTap;
-  final void Function(TextItem) onItemTap;
+  final void Function(TextItem) onEdit;
 
   @override
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(color: KadrColors.lane, borderRadius: BorderRadius.circular(6)),
-          ),
-        ),
+        const _LaneBackground(),
         for (final item in items)
-          Positioned(
-            left: offset + item.start * pps,
-            top: 0,
-            bottom: 0,
-            width: math.max(4.0, item.duration * pps - 2),
-            child: GestureDetector(
-              onTap: () => onItemTap(item),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                alignment: AlignmentDirectional.centerStart,
-                decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(6)),
-                child: Text(
-                  item.text,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textDirection: _directionOf(item.text),
-                  style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w700, color: ink),
-                ),
+          _DragBlock(
+            key: ValueKey(item.id),
+            controller: controller,
+            id: item.id,
+            offset: offset,
+            pps: pps,
+            start: () => item.start,
+            duration: () => item.duration,
+            onMove: (d) => item.start = math.max(0, item.start + d),
+            onTrimStart: item.trimStart,
+            onTrimEnd: item.trimEnd,
+            onTapSelected: () => onEdit(item),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              alignment: AlignmentDirectional.centerStart,
+              decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(6)),
+              child: Text(
+                item.text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textDirection: _directionOf(item.text),
+                style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w700, color: ink),
               ),
             ),
           ),

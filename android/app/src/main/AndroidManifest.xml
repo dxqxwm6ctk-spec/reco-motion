@@ -1,4 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- The voice can also be recorded on devices without a microphone of their own. -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+    <!-- Only to download the speech model for auto captions. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="RECO MOTION"
         android:name="${applicationName}"

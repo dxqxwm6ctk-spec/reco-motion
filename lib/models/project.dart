@@ -1,5 +1,7 @@
 import 'package:uuid/uuid.dart';
 
+import 'looks.dart';
+
 const _uuid = Uuid();
 
 String newId() => _uuid.v4();
@@ -15,6 +17,8 @@ class Project {
     List<AudioItem>? audio,
     List<TextItem>? texts,
     List<TextItem>? captions,
+    this.shape = FrameShape.original,
+    this.fill = false,
   })  : id = id ?? newId(),
         createdAt = createdAt ?? DateTime.now(),
         updatedAt = updatedAt ?? DateTime.now(),
@@ -28,6 +32,12 @@ class Project {
   final DateTime createdAt;
   DateTime updatedAt;
 
+  /// Shape of the finished video.
+  FrameShape shape;
+
+  /// Clips fill the frame and lose their edges, instead of getting black bars.
+  bool fill;
+
   /// Main video track, played one after another.
   final List<VideoClip> clips;
 
@@ -37,7 +47,7 @@ class Project {
   /// Text overlays.
   final List<TextItem> texts;
 
-  /// Captions (auto captions will fill this later).
+  /// Captions, shown at the bottom of the frame.
   final List<TextItem> captions;
 
   /// Total length of the main video track in seconds.
@@ -73,6 +83,8 @@ class Project {
         'audio': audio.map((e) => e.toJson()).toList(),
         'texts': texts.map((e) => e.toJson()).toList(),
         'captions': captions.map((e) => e.toJson()).toList(),
+        'shape': shape.name,
+        'fill': fill,
       };
 
   factory Project.fromJson(Map<String, dynamic> json) => Project(
@@ -84,7 +96,35 @@ class Project {
         audio: _list(json['audio'], AudioItem.fromJson),
         texts: _list(json['texts'], TextItem.fromJson),
         captions: _list(json['captions'], TextItem.fromJson),
+        shape: _named(FrameShape.values, json['shape'], FrameShape.original),
+        fill: json['fill'] as bool? ?? false,
       );
+
+  /// A new project with the same content. It must get its own media files.
+  Project duplicate(String name) => Project.fromJson({
+        ...toJson(),
+        'id': newId(),
+        'name': name,
+        'createdAt': DateTime.now().toIso8601String(),
+      });
+
+  /// The transition at every cut that has one. The cut is in the middle of it.
+  List<TransitionSpan> get transitions {
+    final starts = clipStarts;
+    return [
+      for (var i = 1; i < clips.length; i++)
+        if (clips[i].transition != ClipTransition.none)
+          TransitionSpan(
+            kind: clips[i].transition,
+            start: starts[i] - _half(clips[i - 1]),
+            cut: starts[i],
+            end: starts[i] + _half(clips[i]),
+          ),
+    ];
+  }
+
+  // Short clips get a shorter transition, so two of them never overlap.
+  static double _half(VideoClip c) => c.duration < 0.8 ? c.duration / 2 : 0.4;
 
   /// Deep copy, used for undo and redo.
   Project copy() => Project.fromJson(toJson());
@@ -95,13 +135,31 @@ List<T> _list<T>(Object? raw, T Function(Map<String, dynamic>) parse) {
   return raw.whereType<Map<String, dynamic>>().map(parse).toList();
 }
 
+T _named<T extends Enum>(List<T> values, Object? name, T fallback) {
+  for (final v in values) {
+    if (v.name == name) return v;
+  }
+  return fallback;
+}
+
 class VideoClip {
   VideoClip({
     String? id,
     required this.fileName,
     required this.sourceStart,
     required this.sourceEnd,
-  }) : id = id ?? newId();
+    double? sourceLength,
+    this.isImage = false,
+    this.speed = 1,
+    this.volume = 1,
+    this.look = Look.none,
+    this.transition = ClipTransition.none,
+  })  : id = id ?? newId(),
+        sourceLength = sourceLength ?? sourceEnd;
+
+  /// The longest time a photo can stay on screen.
+  static const maxImageSeconds = 60.0;
+  static const minSeconds = 0.2;
 
   final String id;
 
@@ -112,13 +170,44 @@ class VideoClip {
   double sourceStart;
   double sourceEnd;
 
-  double get duration => (sourceEnd - sourceStart).clamp(0, double.infinity).toDouble();
+  /// Length of the whole source file, the limit when the clip is made longer again.
+  double sourceLength;
+
+  /// A photo. It is always saved as an upright PNG.
+  final bool isImage;
+
+  double speed;
+  double volume;
+  Look look;
+
+  /// How the clip before this one changes into it.
+  ClipTransition transition;
+
+  /// Time on the timeline.
+  double get duration => ((sourceEnd - sourceStart) / speed).clamp(0, double.infinity).toDouble();
+
+  /// The moment of the source file that is shown [offset] seconds into the clip.
+  double sourceAt(double offset) => sourceStart + offset * speed;
+
+  /// Cuts the start or end to [source] seconds, inside what the file has.
+  void trimStart(double source) =>
+      sourceStart = source.clamp(0, _atLeast(0, sourceEnd - minSeconds * speed)).toDouble();
+  void trimEnd(double source) {
+    final min = sourceStart + minSeconds * speed;
+    sourceEnd = source.clamp(min, _atLeast(min, isImage ? maxImageSeconds : sourceLength)).toDouble();
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'fileName': fileName,
         'sourceStart': sourceStart,
         'sourceEnd': sourceEnd,
+        'sourceLength': sourceLength,
+        'isImage': isImage,
+        'speed': speed,
+        'volume': volume,
+        'look': look.name,
+        'transition': transition.name,
       };
 
   factory VideoClip.fromJson(Map<String, dynamic> json) => VideoClip(
@@ -126,8 +215,16 @@ class VideoClip {
         fileName: json['fileName'] as String,
         sourceStart: (json['sourceStart'] as num).toDouble(),
         sourceEnd: (json['sourceEnd'] as num).toDouble(),
+        sourceLength: (json['sourceLength'] as num?)?.toDouble(),
+        isImage: json['isImage'] as bool? ?? false,
+        speed: (json['speed'] as num?)?.toDouble() ?? 1,
+        volume: (json['volume'] as num?)?.toDouble() ?? 1,
+        look: _named(Look.values, json['look'], Look.none),
+        transition: _named(ClipTransition.values, json['transition'], ClipTransition.none),
       );
 }
+
+double _atLeast(double min, double value) => value < min ? min : value;
 
 enum AudioKind { voiceover, music }
 
@@ -139,7 +236,11 @@ class AudioItem {
     required this.name,
     required this.start,
     required this.duration,
-  }) : id = id ?? newId();
+    this.sourceStart = 0,
+    double? sourceLength,
+    this.volume = 1,
+  })  : id = id ?? newId(),
+        sourceLength = sourceLength ?? sourceStart + duration;
 
   final String id;
   final AudioKind kind;
@@ -150,6 +251,26 @@ class AudioItem {
   double start;
   double duration;
 
+  /// Where in the file the sound begins, and how long the file is.
+  double sourceStart;
+  double sourceLength;
+  double volume;
+
+  static const minSeconds = 0.3;
+
+  /// Moves the start by [delta] seconds; the end stays where it is.
+  void trimStart(double delta) {
+    final low = -sourceStart > -start ? -sourceStart : -start;
+    final high = _atLeast(low, duration - minSeconds);
+    final d = delta.clamp(low, high).toDouble();
+    start += d;
+    sourceStart += d;
+    duration -= d;
+  }
+
+  void trimEnd(double delta) =>
+      duration = (duration + delta).clamp(minSeconds, _atLeast(minSeconds, sourceLength - sourceStart)).toDouble();
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'kind': kind.name,
@@ -157,6 +278,9 @@ class AudioItem {
         'name': name,
         'start': start,
         'duration': duration,
+        'sourceStart': sourceStart,
+        'sourceLength': sourceLength,
+        'volume': volume,
       };
 
   factory AudioItem.fromJson(Map<String, dynamic> json) => AudioItem(
@@ -166,6 +290,9 @@ class AudioItem {
         name: json['name'] as String,
         start: (json['start'] as num).toDouble(),
         duration: (json['duration'] as num).toDouble(),
+        sourceStart: (json['sourceStart'] as num?)?.toDouble() ?? 0,
+        sourceLength: (json['sourceLength'] as num?)?.toDouble(),
+        volume: (json['volume'] as num?)?.toDouble() ?? 1,
       );
 }
 
@@ -175,20 +302,56 @@ class TextItem {
     required this.text,
     required this.start,
     required this.duration,
+    this.color = 0xFFFFFFFF,
+    this.size = 1,
+    this.boxed = false,
+    this.x,
+    this.y,
   }) : id = id ?? newId();
+
+  static const minSize = 0.5;
+  static const maxSize = 3.0;
 
   final String id;
   String text;
   double start;
   double duration;
 
+  /// ARGB colour.
+  int color;
+
+  /// 1 is the normal size.
+  double size;
+
+  /// Dark box behind the text, for busy videos.
+  bool boxed;
+
+  /// Centre of the text in the frame, from 0 to 1. Null until the user moves it.
+  double? x;
+  double? y;
+
+  static const minSeconds = 0.3;
+
   bool isVisibleAt(double time) => time >= start && time < start + duration;
+
+  void trimStart(double delta) {
+    final d = delta.clamp(-start, _atLeast(-start, duration - minSeconds)).toDouble();
+    start += d;
+    duration -= d;
+  }
+
+  void trimEnd(double delta) => duration = _atLeast(minSeconds, duration + delta);
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'text': text,
         'start': start,
         'duration': duration,
+        'color': color,
+        'size': size,
+        'boxed': boxed,
+        'x': x,
+        'y': y,
       };
 
   factory TextItem.fromJson(Map<String, dynamic> json) => TextItem(
@@ -196,5 +359,10 @@ class TextItem {
         text: json['text'] as String,
         start: (json['start'] as num).toDouble(),
         duration: (json['duration'] as num).toDouble(),
+        color: json['color'] as int? ?? 0xFFFFFFFF,
+        size: (json['size'] as num?)?.toDouble() ?? 1,
+        boxed: json['boxed'] as bool? ?? false,
+        x: (json['x'] as num?)?.toDouble(),
+        y: (json['y'] as num?)?.toDouble(),
       );
 }

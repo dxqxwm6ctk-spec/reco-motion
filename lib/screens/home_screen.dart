@@ -7,7 +7,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../editor/editor_screen.dart';
 import '../l10n/app_localizations.dart';
 import '../models/project.dart';
-import '../services/media_library.dart';
 import '../services/project_store.dart';
 import '../services/thumbnails.dart';
 import '../theme.dart';
@@ -30,17 +29,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _newProject() async {
     final l = AppLocalizations.of(context);
-    final files = await ImagePicker().pickMultiVideo();
+    final files = await ImagePicker().pickMultipleMedia(requestFullMetadata: false);
     if (files.isEmpty) return;
     setState(() => _importing = true);
-    final names = <String>[];
-    for (final f in files) {
-      names.add(await MediaLibrary.importFile(f));
+    try {
+      final project = await widget.store.createProject(files, l.project);
+      if (mounted) _open(project);
+    } finally {
+      if (mounted) setState(() => _importing = false);
     }
-    final project = await widget.store.createProject(names, l.project);
-    if (!mounted) return;
-    setState(() => _importing = false);
-    _open(project);
   }
 
   void _open(Project project) {
@@ -52,19 +49,47 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<void> _confirmDelete(Project project) async {
+  Future<void> _showMenu(Project project) async {
     final l = AppLocalizations.of(context);
-    final ok = await showModalBottomSheet<bool>(
+    final action = await showModalBottomSheet<String>(
       context: context,
       builder: (context) => SafeArea(
-        child: ListTile(
-          leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
-          title: Text(l.delete, style: const TextStyle(color: Colors.redAccent)),
-          onTap: () => Navigator.pop(context, true),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: Text(l.rename),
+              onTap: () => Navigator.pop(context, 'rename'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.copy_outlined),
+              title: Text(l.duplicate),
+              onTap: () => Navigator.pop(context, 'duplicate'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
+              title: Text(l.delete, style: const TextStyle(color: Colors.redAccent)),
+              onTap: () => Navigator.pop(context, 'delete'),
+            ),
+          ],
         ),
       ),
     );
-    if (ok == true) await widget.store.delete(project);
+    switch (action) {
+      case 'rename':
+        await _rename(project);
+      case 'duplicate':
+        await widget.store.duplicate(project, l.copyOf(project.name));
+      case 'delete':
+        await widget.store.delete(project);
+    }
+  }
+
+  Future<void> _rename(Project project) async {
+    if (!mounted) return;
+    final name = await showDialog<String>(context: context, builder: (_) => _RenameDialog(name: project.name));
+    if (name != null) await widget.store.rename(project, name);
   }
 
   Future<void> _openPrivacyPolicy() async {
@@ -133,7 +158,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         itemBuilder: (context, i) => _ProjectCard(
                           project: projects[i],
                           onTap: () => _open(projects[i]),
-                          onLongPress: () => _confirmDelete(projects[i]),
+                          onMenu: () => _showMenu(projects[i]),
                         ),
                       ),
                     ),
@@ -227,18 +252,18 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _ProjectCard extends StatelessWidget {
-  const _ProjectCard({required this.project, required this.onTap, required this.onLongPress});
+  const _ProjectCard({required this.project, required this.onTap, required this.onMenu});
 
   final Project project;
   final VoidCallback onTap;
-  final VoidCallback onLongPress;
+  final VoidCallback onMenu;
 
   @override
   Widget build(BuildContext context) {
     final first = project.clips.firstOrNull;
     return GestureDetector(
       onTap: onTap,
-      onLongPress: onLongPress,
+      onLongPress: onMenu,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -268,9 +293,62 @@ class _ProjectCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          Text(project.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+          Row(
+            children: [
+              Expanded(
+                child: Text(project.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+              ),
+              InkResponse(
+                onTap: onMenu,
+                radius: 20,
+                child: Padding(
+                  padding: const EdgeInsets.all(5),
+                  child: Icon(
+                    Icons.more_horiz,
+                    size: 18,
+                    color: KadrColors.textSecondary,
+                    semanticLabel: MaterialLocalizations.of(context).showMenuTooltip,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
+    );
+  }
+}
+
+class _RenameDialog extends StatefulWidget {
+  const _RenameDialog({required this.name});
+
+  final String name;
+
+  @override
+  State<_RenameDialog> createState() => _RenameDialogState();
+}
+
+class _RenameDialogState extends State<_RenameDialog> {
+  late final _name = TextEditingController(text: widget.name)
+    ..selection = TextSelection(baseOffset: 0, extentOffset: widget.name.length);
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return AlertDialog(
+      backgroundColor: KadrColors.surface,
+      title: Text(l.rename, style: const TextStyle(fontSize: 17)),
+      content: TextField(controller: _name, autofocus: true, onSubmitted: (v) => Navigator.pop(context, v)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(l.cancel)),
+        TextButton(onPressed: () => Navigator.pop(context, _name.text), child: Text(l.done)),
+      ],
     );
   }
 }
