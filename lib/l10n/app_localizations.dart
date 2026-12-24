@@ -302,6 +302,12 @@ abstract class AppLocalizations {
   /// **'The video could not be exported.'**
   String get exportFailed;
 
+  /// No description provided for @photosDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow RECO MOTION to add to Photos in Settings, then export again.'**
+  String get photosDenied;
+
   /// No description provided for @cancel.
   ///
   /// In en, this message translates to:

@@ -112,6 +112,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exportFailed => 'The video could not be exported.';
 
   @override
+  String get photosDenied =>
+      'Allow RECO MOTION to add to Photos in Settings, then export again.';
+
+  @override
   String get cancel => 'Cancel';
 
   @override

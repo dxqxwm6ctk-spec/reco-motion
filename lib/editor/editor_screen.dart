@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -69,15 +70,19 @@ class _EditorScreenState extends State<EditorScreen> {
       message = l.exportSaved;
     } on ExportCancelled {
       message = null;
+    } on PhotosDenied {
+      message = l.photosDenied;
     } catch (e) {
       debugPrint('Export failed: $e');
-      message = l.exportFailed;
+      // The reason is shown too, so a failure on someone's phone can be understood.
+      final reason = e is PlatformException ? e.message : '$e';
+      message = '${l.exportFailed}\n$reason';
     }
     navigator.pop();
     if (message != null) {
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(message)));
+        ..showSnackBar(SnackBar(duration: const Duration(seconds: 8), content: Text(message)));
     }
   }
 

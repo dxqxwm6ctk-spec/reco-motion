@@ -23,6 +23,11 @@ class ExportCancelled implements Exception {
   const ExportCancelled();
 }
 
+/// The user did not allow the app to add videos to Photos (iPhone only).
+class PhotosDenied implements Exception {
+  const PhotosDenied();
+}
+
 /// Renders a project to one MP4 and saves it to the phone's gallery.
 ///
 /// The video work is native: Media3 Transformer on Android, AVFoundation on iOS.
@@ -117,6 +122,7 @@ class Exporter {
       });
     } on PlatformException catch (e) {
       if (e.code == 'cancelled') throw const ExportCancelled();
+      if (e.code == 'photosDenied') throw const PhotosDenied();
       rethrow;
     } finally {
       timer?.cancel();

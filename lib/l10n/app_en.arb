@@ -34,6 +34,7 @@
   "exporting": "Exporting…",
   "exportSaved": "Saved to your gallery.",
   "exportFailed": "The video could not be exported.",
+  "photosDenied": "Allow RECO MOTION to add to Photos in Settings, then export again.",
   "cancel": "Cancel",
   "privacyPolicy": "Privacy policy",
   "linkFailed": "The page could not be opened."

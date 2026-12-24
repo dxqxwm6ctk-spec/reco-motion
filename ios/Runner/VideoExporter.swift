@@ -3,6 +3,10 @@ import CoreImage
 import Flutter
 import Photos
 
+#if canImport(UIKit)
+  import UIKit
+#endif
+
 /// Joins clips, mixes audio, draws text images on top and saves the MP4 to Photos.
 final class VideoExporter {
   struct Clip { let url: URL; let start: Double; let end: Double }
@@ -52,6 +56,7 @@ final class VideoExporter {
       }
       running = true
       cancelled = false
+      keepAwake(true)
       Task { @MainActor in
         do {
           let session = try await Self.makeSession(job)
@@ -62,9 +67,10 @@ final class VideoExporter {
           self.end()
           result(nil)
         } catch {
-          let code = self.cancelled ? "cancelled" : "failed"
+          var code = self.cancelled ? "cancelled" : "failed"
+          if case ExportError.photosDenied = error { code = "photosDenied" }
           self.end()
-          result(FlutterError(code: code, message: error.localizedDescription, details: nil))
+          result(FlutterError(code: code, message: Self.describe(error), details: nil))
         }
       }
     case "progress":
@@ -78,9 +84,52 @@ final class VideoExporter {
     }
   }
 
+  /// The error and what caused it, with codes, because AVFoundation's text alone says very little.
+  static func describe(_ error: Error) -> String {
+    if let known = error as? ExportError { return known.localizedDescription }
+    var parts: [String] = []
+    var next: NSError? = error as NSError
+    while let e = next {
+      parts.append("\(e.domain) \(e.code)")
+      next = e.userInfo[NSUnderlyingErrorKey] as? NSError
+    }
+    return "\(error.localizedDescription) (\(parts.joined(separator: ", ")))"
+  }
+
   private func end() {
     session = nil
     running = false
+    keepAwake(false)
+  }
+
+  #if canImport(UIKit)
+    private var background = UIBackgroundTaskIdentifier.invalid
+
+    /// iOS stops an export when the screen locks or the app is left, so the screen stays on,
+    /// and a short stay in the background is allowed.
+    private func keepAwake(_ on: Bool) {
+      UIApplication.shared.isIdleTimerDisabled = on
+      if background != .invalid {
+        UIApplication.shared.endBackgroundTask(background)
+        background = .invalid
+      }
+      guard on else { return }
+      background = UIApplication.shared.beginBackgroundTask { [weak self] in
+        guard let self, self.background != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(self.background)
+        self.background = .invalid
+      }
+    }
+  #else
+    private func keepAwake(_ on: Bool) {}
+  #endif
+
+  /// The first sound track that can be decoded. Newer iPhones add a second, spatial one.
+  private static func soundTrack(_ asset: AVURLAsset) async throws -> AVAssetTrack? {
+    for track in try await asset.loadTracks(withMediaType: .audio) {
+      if try await track.load(.isDecodable) { return track }
+    }
+    return nil
   }
 
   private static func parse(_ arguments: Any?) -> Job? {
@@ -128,7 +177,7 @@ final class VideoExporter {
       guard range.duration > .zero else { continue }
       try videoTrack.insertTimeRange(range, of: source, at: cursor)
 
-      if let sound = try await asset.loadTracks(withMediaType: .audio).first {
+      if let sound = try await soundTrack(asset) {
         let soundRange = range.intersection(try await sound.load(.timeRange))
         if soundRange.duration > .zero {
           if clipAudio == nil {
@@ -150,7 +199,7 @@ final class VideoExporter {
 
     for item in job.audio {
       let asset = AVURLAsset(url: item.url)
-      guard let source = try await asset.loadTracks(withMediaType: .audio).first else { continue }
+      guard let source = try await soundTrack(asset) else { continue }
       let start = time(item.start)
       let length = min(time(item.duration), cursor - start)
       let range = CMTimeRange(start: .zero, duration: length).intersection(try await source.load(.timeRange))
