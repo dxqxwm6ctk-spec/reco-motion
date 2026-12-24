@@ -152,6 +152,14 @@ class Exporter {
     }
   }
 
+  /// Keeps the screen on during other long work. An export does this by itself.
+  static Future<void> keepAwake(bool on) => _channel.invokeMethod<void>('keepAwake', on);
+
+  /// iPhone only: leaves a file that can be downloaded again out of the iCloud backup.
+  static Future<void> keepOutOfBackup(String path) async {
+    if (Platform.isIOS) await _channel.invokeMethod<void>('keepOutOfBackup', path);
+  }
+
   Future<void> cancel() async {
     _cancelled = true;
     await _channel.invokeMethod<void>('cancel');

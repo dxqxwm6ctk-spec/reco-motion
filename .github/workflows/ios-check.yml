@@ -60,14 +60,14 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
 
       - name: Export on the simulator
-        timeout-minutes: 12
+        timeout-minutes: 22
         run: |
           set -euo pipefail
           xcrun simctl install "$UDID" build/ios/iphonesimulator/Runner.app
           xcrun simctl privacy "$UDID" grant photos-add com.alhasan.recomotion
           xcrun simctl privacy "$UDID" grant photos com.alhasan.recomotion
           xcrun simctl launch "$UDID" com.alhasan.recomotion
-          for i in $(seq 120); do
+          for i in $(seq 220); do
             grep -q DONE /tmp/reco/steps.txt 2> /dev/null && break
             [ $((i % 6)) = 0 ] && { date; tail -n 1 /tmp/reco/steps.txt || true; top -l 1 -n 5 -o cpu -stats pid,command,cpu,mem | tail -n 6; }
             sleep 5

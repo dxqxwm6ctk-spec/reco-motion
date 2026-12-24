@@ -15,7 +15,8 @@ val keyProperties = Properties().apply {
 android {
     namespace = "com.alhasan.recomotion"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    // Needed by whisper_ggml; newer than the one Flutter picks.
+    ndkVersion = "29.0.13113456"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

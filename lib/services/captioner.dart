@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:whisper_ggml/whisper_ggml.dart';
 
 import '../models/project.dart';
+import 'exporter.dart';
 import 'media_library.dart';
 
 /// Something said, in seconds of the timeline.
@@ -54,7 +55,7 @@ class Captioner {
       if (partial.existsSync()) onProgress((partial.lengthSync() / model.sizeBytes).clamp(0, 1).toDouble());
     });
     try {
-      await _whisper.downloadModel(model);
+      await Exporter.keepOutOfBackup(await _whisper.downloadModel(model));
     } finally {
       timer.cancel();
     }

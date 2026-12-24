@@ -229,20 +229,16 @@ class EditorController extends ChangeNotifier {
   Future<void> seek(double seconds) async {
     _time = seconds.clamp(0, duration > 0 ? duration : 0).toDouble();
     final index = _project.clipIndexAt(_time);
-    if (index != null) {
-      final clip = _project.clips[index];
-      final offset = _time - _project.clipStarts[index];
-      if (_activeIndex != index) {
-        await activeVideo?.pause();
-        _activeIndex = index;
-      }
-      final c = _videos[clip.fileName];
-      if (c != null && c.value.isInitialized) {
-        await c.seekTo(_ms(clip.sourceAt(offset)));
-      }
-    } else {
-      _activeIndex = null;
-    }
+    final before = activeVideo;
+    _activeIndex = index;
+    // Before the video is ready with the new frame, so buttons and tracks never lag behind.
+    _notify();
+    if (index == null) return;
+    final clip = _project.clips[index];
+    final video = activeVideo;
+    if (before != null && before != video) await before.pause();
+    if (video == null) return;
+    await video.seekTo(_ms(clip.sourceAt(_time - _project.clipStarts[index])));
     _notify();
   }
 

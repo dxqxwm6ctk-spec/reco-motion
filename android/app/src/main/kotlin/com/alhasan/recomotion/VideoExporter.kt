@@ -67,6 +67,10 @@ class VideoExporter(private val activity: Activity, messenger: BinaryMessenger) 
                 finish { it.error("cancelled", null, null) }
                 result.success(null)
             }
+            "keepAwake" -> {
+                if (pending == null) keepAwake(call.arguments == true)
+                result.success(null)
+            }
             else -> result.notImplemented()
         }
     }

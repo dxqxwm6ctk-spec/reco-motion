@@ -167,9 +167,20 @@ class _HomeScreenState extends State<HomeScreen> {
                       hasScrollBody: false,
                       child: Align(
                         alignment: Alignment.bottomCenter,
-                        child: TextButton(
-                          onPressed: _openPrivacyPolicy,
-                          child: Text(l.privacyPolicy, style: const TextStyle(fontSize: 12, color: KadrColors.textSecondary)),
+                        child: Wrap(
+                          children: [
+                            TextButton(
+                              onPressed: _openPrivacyPolicy,
+                              child: Text(l.privacyPolicy, style: const TextStyle(fontSize: 12, color: KadrColors.textSecondary)),
+                            ),
+                            TextButton(
+                              onPressed: () => showLicensePage(context: context, applicationName: l.appName),
+                              child: Text(
+                                MaterialLocalizations.of(context).licensesPageTitle,
+                                style: const TextStyle(fontSize: 12, color: KadrColors.textSecondary),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),

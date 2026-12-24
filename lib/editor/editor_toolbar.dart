@@ -45,18 +45,16 @@ class EditorToolbar extends StatelessWidget {
 
     final split = ToolButton(label: l.split, icon: Icons.vertical_split_outlined, onTap: onSplit);
     final volume = ToolButton(label: l.volume, icon: Icons.volume_up_outlined, onTap: onVolume);
+    final delete = ToolButton(label: l.delete, icon: Icons.delete_outline, onTap: c.deleteSelected);
     final index = clip == null ? -1 : c.project.clips.indexOf(clip);
 
-    final tools = clip != null || audio != null || text != null
+    final selected = clip != null || audio != null || text != null;
+    final tools = selected
         ? <Widget>[
-            IconButton(
-              tooltip: l.backToTools,
-              onPressed: c.clearSelection,
-              icon: const Icon(Icons.chevron_left, color: KadrColors.text),
-            ),
-            Container(width: 1, height: 36, color: KadrColors.line),
             if (clip != null) ...[
               split,
+              // Near the start, so it is on the screen without scrolling.
+              delete,
               if (!clip.isImage) ...[
                 ToolButton(label: l.speed, icon: Icons.speed, onTap: () => onSpeed(clip)),
                 volume,
@@ -70,7 +68,7 @@ class EditorToolbar extends StatelessWidget {
             ],
             if (audio != null) volume,
             if (text != null) ToolButton(label: l.edit, icon: Icons.edit_outlined, onTap: () => onEditText(text)),
-            ToolButton(label: l.delete, icon: Icons.delete_outline, onTap: c.deleteSelected),
+            if (clip == null) delete,
           ]
         : <Widget>[
             ToolButton(label: l.edit, icon: Icons.content_cut, onTap: c.selectClipUnderPlayhead),
@@ -88,11 +86,27 @@ class EditorToolbar extends StatelessWidget {
         color: KadrColors.bg,
         border: Border(top: BorderSide(color: KadrColors.line)),
       ),
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Row(
         children: [
-          for (final t in tools) Center(child: t),
+          if (selected) ...[
+            IconButton(
+              tooltip: l.backToTools,
+              onPressed: c.clearSelection,
+              icon: const Icon(Icons.chevron_left, color: KadrColors.text),
+            ),
+            Container(width: 1, height: 36, color: KadrColors.line),
+          ],
+          Expanded(
+            child: ListView(
+              // Every set of tools starts at its beginning.
+              key: ValueKey(c.selectedId),
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              children: [
+                for (final t in tools) Center(child: t),
+              ],
+            ),
+          ),
         ],
       ),
     );

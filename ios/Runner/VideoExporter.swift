@@ -97,6 +97,16 @@ final class VideoExporter {
       cancelled = true
       session?.cancelExport()
       result(nil)
+    case "keepAwake":
+      if !running { keepAwake(call.arguments as? Bool ?? false) }
+      result(nil)
+    case "keepOutOfBackup":
+      // Files that can be downloaded again do not belong in the user's iCloud backup.
+      var url = URL(fileURLWithPath: call.arguments as? String ?? "")
+      var values = URLResourceValues()
+      values.isExcludedFromBackup = true
+      try? url.setResourceValues(values)
+      result(nil)
     default:
       result(FlutterMethodNotImplemented)
     }

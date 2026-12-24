@@ -3,6 +3,7 @@ import 'package:whisper_ggml/whisper_ggml.dart' show WhisperModel;
 
 import '../l10n/app_localizations.dart';
 import '../services/captioner.dart';
+import '../services/exporter.dart';
 import '../theme.dart';
 import 'editor_controller.dart';
 
@@ -63,6 +64,7 @@ class _CaptionsSheetState extends State<CaptionsSheet> {
     });
     String? message;
     try {
+      await Exporter.keepAwake(true);
       if (_downloading) {
         await captioner.download(_model, progress);
         _installed.add(_model);
@@ -87,6 +89,8 @@ class _CaptionsSheetState extends State<CaptionsSheet> {
     } catch (e) {
       debugPrint('Captions failed: $e');
       message = _downloading ? l.captionsDownloadFailed : l.captionsFailed;
+    } finally {
+      await Exporter.keepAwake(false);
     }
     if (!mounted) return;
     setState(() {
