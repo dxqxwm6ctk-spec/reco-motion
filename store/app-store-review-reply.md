@@ -1,7 +1,8 @@
 # App Review reply: Guideline 2.1, Information Needed (24 Dec 2026)
 
-Not sent yet. It needs the screen recording from a real iPhone (point 1). Points 3 and 4 changed with the
-new features, so the Notes field in App Store Connect needs them too.
+Not sent yet. It needs the screen recording from a real iPhone (point 1). The Notes field in App Store
+Connect was updated for the new features on 25 Dec 2026. They describe the new build, so attach it (1.0.0 build 4
+or later) in place of build 1 before resubmitting.
 
 ---
 
