@@ -1,0 +1,19 @@
+# Runs the iPhone preview player without the app, on a simulator. Needs no secrets.
+name: Preview cases
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "feat/**"]
+    paths: ["ios/Runner/PreviewPlayer.swift", "ios/Runner/VideoComposer.swift", "tool/preview_cases/**", ".github/workflows/preview-cases.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  cases:
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash tool/preview_cases/run.sh
