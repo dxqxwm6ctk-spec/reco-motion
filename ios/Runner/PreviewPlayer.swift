@@ -102,7 +102,12 @@ final class PreviewPlayer: NSObject, FlutterTexture {
 
   private func show(_ made: VideoComposer.Made) {
     let item = AVPlayerItem(asset: made.composition)
-    item.videoComposition = made.video
+    #if targetEnvironment(simulator)
+      // The iOS 27.1 simulator refuses every video composition, also Apple's own (error -12784),
+      // so it only shows the clips. tool/preview_cases tests the real thing on a Mac.
+    #else
+      item.videoComposition = made.video
+    #endif
     item.audioMix = made.mix
     item.audioTimePitchAlgorithm = .spectral
     let output = AVPlayerItemVideoOutput(pixelBufferAttributes: [

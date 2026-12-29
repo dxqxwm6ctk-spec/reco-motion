@@ -379,6 +379,7 @@ final class FrameCompositor: NSObject, AVVideoCompositing {
   let requiredPixelBufferAttributesForRenderContext: [String: Any] = [
     kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
   ]
+  private static let bt709 = CGColorSpace(name: CGColorSpace.itur_709)!
   private let context = CIContext(options: [.cacheIntermediates: false])
 
   func renderContextChanged(_ newRenderContext: AVVideoCompositionRenderContext) {}
@@ -405,7 +406,7 @@ final class FrameCompositor: NSObject, AVVideoCompositing {
       image = text.image.composited(over: image)
     }
     context.render(
-      image.cropped(to: frame), to: output, bounds: frame, colorSpace: CGColorSpace(name: CGColorSpace.itur_709))
+      image.cropped(to: frame), to: output, bounds: frame, colorSpace: Self.bt709)
     request.finish(withComposedVideoFrame: output)
   }
 
@@ -416,7 +417,9 @@ final class FrameCompositor: NSObject, AVVideoCompositing {
     if let photo = picture.photo {
       image = photo
     } else if let buffer = request.sourceFrame(byTrackID: picture.trackID) {
-      image = CIImage(cvPixelBuffer: buffer)
+      // The composition asks for BT.709. Said again here, because Core Image takes a video that
+      // does not name its colours for sRGB and makes it brighter.
+      image = CIImage(cvPixelBuffer: buffer, options: [.colorSpace: Self.bt709])
     } else {
       return nil
     }

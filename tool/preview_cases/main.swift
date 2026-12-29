@@ -28,9 +28,7 @@ final class Textures: FlutterTextureRegistry {
 }
 
 let textures = Textures()
-#if os(iOS)
-  let preview = PreviewPlayer(messenger: Messenger(), textures: textures)
-#endif
+let preview = PreviewPlayer(messenger: Messenger(), textures: textures)
 
 @MainActor func call(_ method: String, _ arguments: Any? = nil) async -> Any? {
   await withCheckedContinuation { done in
@@ -78,9 +76,6 @@ let full = spec(
 
 @MainActor func run() async throws {
   try await variants(one)
-  #if !os(iOS)
-    exit(0)  // The app's player needs an iPhone.
-  #endif
 
   for (name, raw, length) in [("one clip", one, 3.0), ("everything", full, 6.0)] {
     print("== \(name)")
@@ -100,6 +95,34 @@ let full = spec(
     }
     // Without a picture there is nothing to play.
     if textures.picture == nil { continue }
+    #if !targetEnvironment(simulator)
+      if name == "everything" {
+        _ = await call("seek", ["at": 1.8])
+        await wait(1)
+        // The night of the first layer, the day of the second one, and the sunset beside them.
+        let night = color(textures.picture, 0.7, 0.3) ?? [], day = color(textures.picture, 0.3, 0.62) ?? []
+        check("first layer is there", night.count == 3 && night[0] < 90 && night[2] > night[0], night)
+        check("second layer is there", day.count == 3 && day[2] > day[0] + 40, day)
+        _ = await call("seek", ["at": 5.5])
+        await wait(1)
+        let g = color(textures.picture, 0.5, 0.05) ?? []
+        check("filter is gray", g.count == 3 && g.max()! - g.min()! < 8, g)
+        // Like a finger on the timeline: the last place counts.
+        for i in 0..<60 {
+          _ = await call("seek", ["at": Double(i) / 12])
+          await wait(0.016)
+        }
+        let began = Date()
+        _ = await call("seek", ["at": 4.0])
+        var blue = [Int]()
+        while Date().timeIntervalSince(began) < 5 {
+          await wait(0.02)
+          blue = color(textures.picture, 0.5, 0.05) ?? []
+          if blue.count == 3, blue[2] > blue[0] + 80 { break }
+        }
+        check("last place after scrubbing", blue.count == 3 && blue[2] > blue[0] + 80, "\(blue) after \(Int(Date().timeIntervalSince(began) * 1000)) ms")
+      }
+    #endif
     _ = await call("seek", ["at": 0.0])
     let began = Date()
     let cpuBefore = cpu()

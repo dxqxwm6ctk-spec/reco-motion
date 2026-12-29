@@ -46,7 +46,12 @@ final class Planes: Plain {
     i.layerInstructions = [AVMutableVideoCompositionLayerInstruction(assetTrack: track)]
     v.instructions = [i]
   }
-  try await test("as in the app", made.composition, ours { _ in })
+  let source = try await test("no composition", made.composition, nil)
+  let app = try await test("as in the app", made.composition, ours { _ in })
+  #if !targetEnvironment(simulator)
+    let far = zip(source ?? [], app ?? [255, 255, 255]).map { abs($0 - $1) }.max() ?? 255
+    check("our drawing keeps the colours", far <= 6, "\(source ?? []) and \(app ?? [])")
+  #endif
   try await test("without colours", made.composition, ours(noColor))
   try await test("Apple's compositor", made.composition, ours(apples))
   try await test("Apple's, without colours", made.composition, ours { apples($0); noColor($0) })
@@ -61,7 +66,8 @@ final class Planes: Plain {
   try await test("Core Image handler", made.composition, filtered)
 }
 
-@MainActor private func test(_ name: String, _ asset: AVAsset, _ video: AVVideoComposition) async throws {
+@discardableResult
+@MainActor private func test(_ name: String, _ asset: AVAsset, _ video: AVVideoComposition?) async throws -> [Int]? {
   let item = AVPlayerItem(asset: asset)
   item.videoComposition = video
   let output = AVPlayerItemVideoOutput(pixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
@@ -80,4 +86,5 @@ final class Planes: Plain {
   }
   let code = ((item.error as NSError?)?.userInfo[NSUnderlyingErrorKey] as? NSError)?.code
   print("   variant \(name): \(picture == nil ? "NO PICTURE" : "picture \(color(picture, 0.5, 0.05)!)") status \(item.status.rawValue) error \(code.map(String.init) ?? "-") \(Int(Date().timeIntervalSince(began) * 1000)) ms")
+  return color(picture, 0.5, 0.05)
 }

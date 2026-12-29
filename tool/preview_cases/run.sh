@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs the app's preview player without the app. macOS only.
-#   run.sh mac         only what the player says to different video compositions, on the Mac itself
-#   run.sh simulator   the same, and the app's own player, on an iPhone simulator
+#   run.sh mac         on the Mac itself, with layers, filters and transitions
+#   run.sh simulator   on an iPhone simulator, which only shows the clips
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 W=$(mktemp -d)
@@ -16,12 +16,16 @@ limit() {
   pkill -P $w 2> /dev/null || true; kill $w 2> /dev/null || true
   return $r
 }
-SOURCES=(ios/Runner/VideoExporter.swift ios/Runner/VideoComposer.swift tool/preview_cases/variants.swift tool/preview_cases/main.swift)
-S=(swiftc)
+SOURCES=(ios/Runner/VideoExporter.swift ios/Runner/VideoComposer.swift ios/Runner/PreviewPlayer.swift tool/preview_cases/variants.swift tool/preview_cases/main.swift)
 if [ "$1" = simulator ]; then
-  SOURCES+=(ios/Runner/PreviewPlayer.swift)
   S=(xcrun -sdk iphonesimulator swiftc -target "$(uname -m)-apple-ios16.0-simulator")
+else
+  # An iPhone program that runs on a Mac (Catalyst).
+  SDK=$(xcrun -sdk macosx --show-sdk-path)
+  S=(xcrun -sdk macosx swiftc -target "$(uname -m)-apple-ios16.0-macabi" -Fsystem "$SDK/System/iOSSupport/System/Library/Frameworks" -I "$SDK/System/iOSSupport/usr/lib/swift" -L "$SDK/System/iOSSupport/usr/lib/swift")
 fi
+ls -d /Applications/Xcode* || true
+xcrun simctl list runtimes || true
 log compiling
 "${S[@]}" -emit-library -emit-module -module-name Flutter -o "$W/libFlutter.dylib" -emit-module-path "$W/Flutter.swiftmodule" tool/export_cases/FlutterStub.swift
 "${S[@]}" -suppress-warnings -I "$W" -L "$W" -lFlutter -Xlinker -rpath -Xlinker "$W" -o "$W/preview_cases" "${SOURCES[@]}"
