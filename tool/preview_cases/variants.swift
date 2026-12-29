@@ -71,7 +71,8 @@ final class Planes: Plain {
   while item.status == .unknown, Date().timeIntervalSince(began) < 5 { await wait(0.02) }
   var picture: CVPixelBuffer?
   if item.status == .readyToPlay {
-    _ = await player.seek(to: CMTime(seconds: 1, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+    // Not awaited: a player without a picture never answers.
+    player.seek(to: CMTime(seconds: 1, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { _ in }
     while picture == nil, item.status != .failed, Date().timeIntervalSince(began) < 5 {
       picture = output.copyPixelBuffer(forItemTime: item.currentTime(), itemTimeForDisplay: nil)
       await wait(0.02)
