@@ -16,6 +16,7 @@ import 'package:kadr/services/media_library.dart';
 import 'package:video_player/video_player.dart';
 
 import 'captions_test.dart' as captions;
+import 'engine_test.dart' as engine;
 
 const _media = String.fromEnvironment('MEDIA_DIR');
 
@@ -90,6 +91,10 @@ void main() {
           VideoClip(fileName: 'b.mp4', sourceStart: 0, sourceEnd: 1, speed: 0.5, transition: ClipTransition.flash),
           VideoClip(fileName: 'a.mp4', sourceStart: 1, sourceEnd: 2, look: Look.warm, transition: ClipTransition.zoom),
         ]);
+      p.layers.addAll([
+        LayerItem(clip: VideoClip(fileName: 'b.mp4', sourceStart: 0, sourceEnd: 2), start: 2, x: 0.3, y: 0.2, scale: 0.4, rotation: 30),
+        LayerItem(clip: photos.single..trimEnd(1), start: 4.5, x: 0.7, y: 0.8, scale: 0.3, opacity: 0.5),
+      ]);
       p.audio.single
         ..trimStart(1)
         ..volume = 0.5;
@@ -112,8 +117,11 @@ void main() {
     });
   });
 
-  // The iOS workflow tests captions in the same app, because every build takes long.
-  if (const bool.hasEnvironment('WORDS')) captions.main();
+  // The iOS workflow tests these in the same app, because every build takes long.
+  if (const bool.hasEnvironment('WORDS')) {
+    engine.main();
+    captions.main();
+  }
 
   testWidgets('cancel stops the export', (tester) async {
     await tester.runAsync(() async {

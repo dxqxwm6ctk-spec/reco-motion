@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, "feat/**"]
-    paths: ["lib/**", "ios/**", "integration_test/export_test.dart", "integration_test/captions_test.dart", "pubspec.*", ".github/workflows/ios-check.yml"]
+    paths: ["lib/**", "ios/**", "integration_test/export_test.dart", "integration_test/engine_test.dart", "integration_test/captions_test.dart", "pubspec.*", ".github/workflows/ios-check.yml"]
 
 permissions:
   contents: read
@@ -13,7 +13,7 @@ permissions:
 jobs:
   export-test:
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
@@ -28,7 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           command -v ffmpeg > /dev/null || brew install ffmpeg
-          mkdir -p /tmp/reco && cd /tmp/reco
+          mkdir -p /tmp/reco && cp store/design/media/* /tmp/reco/ && cd /tmp/reco
           ffmpeg -v error -y -f lavfi -i color=red:s=720x1280:r=30:d=3 -f lavfi -i sine=440:d=3 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest a.mp4
           ffmpeg -v error -y -f lavfi -i color=blue:s=1280x720:r=30:d=3 -c:v libx264 -pix_fmt yuv420p b.mp4
           ffmpeg -v error -y -f lavfi -i sine=880:d=10 -c:a aac m.m4a
@@ -60,14 +60,25 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
 
       - name: Export on the simulator
-        timeout-minutes: 22
+        timeout-minutes: 27
         run: |
           set -euo pipefail
           xcrun simctl install "$UDID" build/ios/iphonesimulator/Runner.app
           xcrun simctl privacy "$UDID" grant photos-add com.alhasan.recomotion
           xcrun simctl privacy "$UDID" grant photos com.alhasan.recomotion
           xcrun simctl launch "$UDID" com.alhasan.recomotion
-          for i in $(seq 220); do
+          # Takes the screenshots the engine test asks for.
+          (N=0; while true; do
+            L=$(grep -c SHOT /tmp/reco/engine.txt 2> /dev/null || true)
+            if [ "${L:-0}" -gt "$N" ]; then
+              N=$L
+              sleep 1
+              xcrun simctl io "$UDID" screenshot "shots/$(grep SHOT /tmp/reco/engine.txt | tail -n 1 | cut -d' ' -f2).png" || true
+            fi
+            sleep 0.5
+          done) &
+          trap "kill $! || true; cp /tmp/reco/*.txt shots/ || true" EXIT
+          for i in $(seq 260); do
             grep -q DONE /tmp/reco/steps.txt 2> /dev/null && break
             [ $((i % 6)) = 0 ] && { date; tail -n 1 /tmp/reco/steps.txt || true; top -l 1 -n 5 -o cpu -stats pid,command,cpu,mem | tail -n 6; }
             sleep 5
@@ -78,6 +89,8 @@ jobs:
           grep -q 'export saved to the gallery' shots/steps.txt
           grep -q 'all features saved' shots/steps.txt
           grep -q 'cancel works' shots/steps.txt
+          cat /tmp/reco/engine.txt
+          grep -q 'all worked' /tmp/reco/engine.txt
           cp /tmp/reco/captions.txt shots/ && cat shots/captions.txt
           grep -q 'البحر' shots/captions.txt
 

@@ -44,13 +44,4 @@ class TransitionSpan {
   final double start;
   final double cut;
   final double end;
-
-  /// 0 when nothing shows, 1 at the cut.
-  double amountAt(double time) {
-    if (time <= start || time >= end) return 0;
-    return time < cut ? (time - start) / (cut - start) : (end - time) / (end - cut);
-  }
-
-  /// How much the picture is enlarged by a zoom of [amount]. The exporters use the same formula.
-  static double zoomScale(double amount) => 1 + 0.5 * amount * amount;
 }

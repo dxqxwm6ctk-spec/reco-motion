@@ -6,9 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../editor/text_overlay.dart';
-import '../models/looks.dart';
 import '../models/project.dart';
-import 'media_library.dart';
+import 'render_spec.dart';
 
 /// A stretch of the timeline where the same texts are visible.
 class OverlaySpan {
@@ -103,42 +102,10 @@ class Exporter {
         if (value != null && (timer?.isActive ?? false)) onProgress(value.clamp(0, 1).toDouble());
       });
 
-      final total = project.duration;
       await _channel.invokeMethod<void>('export', {
+        ...renderSpec(project, width: width, height: height),
         'output': output,
-        'width': width,
-        'height': height,
-        'clips': [
-          for (final c in project.clips)
-            if (c.duration > 0)
-              {
-                'path': MediaLibrary.pathFor(c.fileName),
-                'image': c.isImage,
-                // A photo only has a length.
-                'start': c.isImage ? 0.0 : c.sourceStart,
-                'end': c.isImage ? c.duration : c.sourceEnd,
-                'speed': c.isImage ? 1.0 : c.speed,
-                'volume': c.volume,
-                if (c.look != Look.none) 'matrix': c.look.matrix,
-              },
-        ],
-        'audio': [
-          for (final a in project.audio)
-            if (a.start < total - 0.05)
-              {
-                'path': MediaLibrary.pathFor(a.fileName),
-                'start': a.start,
-                'from': a.sourceStart,
-                'volume': a.volume,
-                'duration': a.duration < total - a.start ? a.duration : total - a.start,
-              },
-        ],
         'overlays': overlays,
-        'fill': project.fill,
-        'transitions': [
-          for (final t in project.transitions)
-            {'kind': t.kind.name, 'start': t.start, 'cut': t.cut, 'end': t.end},
-        ],
       });
       saved = true;
       return output;

@@ -292,4 +292,16 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get captionsDownloadFailed =>
       'فشل التنزيل. تحقق من الإنترنت والمساحة الفارغة.';
+
+  @override
+  String get appearance => 'المظهر';
+
+  @override
+  String get themeLight => 'فاتح';
+
+  @override
+  String get themeDark => 'غامق';
+
+  @override
+  String get themeSystem => 'مثل الجهاز';
 }

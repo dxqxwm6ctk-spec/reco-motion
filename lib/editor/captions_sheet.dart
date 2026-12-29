@@ -124,7 +124,7 @@ class _CaptionsSheetState extends State<CaptionsSheet> {
       children: [
         Text(l.autoCaptions, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
-        Text(l.captionsHint, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: KadrColors.textSecondary)),
+        Text(l.captionsHint, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: KadrColors.textSecondary)),
         const SizedBox(height: 14),
         SegmentedButton<String>(
           showSelectedIcon: false,
@@ -149,14 +149,14 @@ class _CaptionsSheetState extends State<CaptionsSheet> {
             title: Text(m == WhisperModel.base ? l.captionsFast : l.captionsAccurate, style: const TextStyle(fontSize: 14)),
             subtitle: Text(
               _installed.contains(m) ? l.captionsReady : l.captionsDownloadSize((m.sizeBytes / 1000000).round()),
-              style: const TextStyle(fontSize: 12, color: KadrColors.textSecondary),
+              style: TextStyle(fontSize: 12, color: KadrColors.textSecondary),
             ),
             onTap: () => setState(() => _model = m),
           ),
         if (_message != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: Text(_message!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: Colors.redAccent)),
+            child: Text(_message!, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: KadrColors.danger)),
           ),
         FilledButton(onPressed: _start, child: Text(has ? l.captionsAgain : l.captionsStart)),
         if (has)
@@ -165,7 +165,7 @@ class _CaptionsSheetState extends State<CaptionsSheet> {
               widget.controller.setCaptions(const []);
               Navigator.pop(context);
             },
-            child: Text(l.captionsDelete, style: const TextStyle(color: Colors.redAccent)),
+            child: Text(l.captionsDelete, style: TextStyle(color: KadrColors.danger)),
           ),
       ],
     );

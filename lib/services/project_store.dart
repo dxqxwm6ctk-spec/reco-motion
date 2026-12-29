@@ -49,7 +49,7 @@ class ProjectStore extends ChangeNotifier {
   Future<void> delete(Project project) async {
     _projects.removeWhere((p) => p.id == project.id);
     notifyListeners();
-    for (final c in project.clips) {
+    for (final c in [...project.clips, for (final l in project.layers) l.clip]) {
       await MediaLibrary.delete(c.fileName);
     }
     for (final a in project.audio) {
@@ -72,11 +72,9 @@ class ProjectStore extends ChangeNotifier {
   Future<void> duplicate(Project project, String name) async {
     final json = project.duplicate(name).toJson();
     final copies = <String, String>{};
-    for (final key in ['clips', 'audio']) {
-      for (final item in json[key] as List) {
-        final old = item['fileName'] as String;
-        item['fileName'] = copies[old] ??= await MediaLibrary.copy(old);
-      }
+    for (final item in [...json['clips'], for (final l in json['layers']) l['clip'], ...json['audio']]) {
+      final old = item['fileName'] as String;
+      item['fileName'] = copies[old] ??= await MediaLibrary.copy(old);
     }
     await save(Project.fromJson(json));
   }

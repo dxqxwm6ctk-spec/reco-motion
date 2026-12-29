@@ -9,18 +9,20 @@ class ToolButton extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.onTap,
-    this.color = KadrColors.text,
+    this.color,
     this.boxed = false,
   });
 
   final String label;
   final IconData icon;
   final VoidCallback onTap;
-  final Color color;
+  /// The text colour when null.
+  final Color? color;
   final bool boxed;
 
   @override
   Widget build(BuildContext context) {
+    final color = this.color ?? KadrColors.text;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
@@ -94,5 +96,5 @@ class _LogoPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_LogoPainter oldDelegate) => false;
+  bool shouldRepaint(_LogoPainter oldDelegate) => true;
 }

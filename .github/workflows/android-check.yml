@@ -1,0 +1,55 @@
+# Runs the preview, export and editor tests on an Android emulator. Needs no secrets.
+name: Android check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "feat/**"]
+    paths: ["lib/**", "android/**", "test/**", "integration_test/**", "pubspec.*", "tool/android_check.sh", ".github/workflows/android-check.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: '3.50.3'
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+
+  device:
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [engine, export, editor]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: '3.50.3'
+          cache: true
+      - name: Test on an emulator
+        env:
+          TEST: ${{ matrix.test }}
+        run: bash tool/android_check.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: android-${{ matrix.test }}
+          path: shots
+          retention-days: 7

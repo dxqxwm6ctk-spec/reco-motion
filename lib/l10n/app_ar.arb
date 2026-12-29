@@ -91,5 +91,9 @@
   "captionsListening": "جارٍ كتابة الترجمة…",
   "captionsNoSpeech": "لم يُعثر على كلام.",
   "captionsFailed": "تعذّرت كتابة الترجمة.",
-  "captionsDownloadFailed": "فشل التنزيل. تحقق من الإنترنت والمساحة الفارغة."
+  "captionsDownloadFailed": "فشل التنزيل. تحقق من الإنترنت والمساحة الفارغة.",
+  "appearance": "المظهر",
+  "themeLight": "فاتح",
+  "themeDark": "غامق",
+  "themeSystem": "مثل الجهاز"
 }

@@ -37,13 +37,18 @@ class _EditorScreenState extends State<EditorScreen> {
   @override
   void initState() {
     super.initState();
+    _lifecycle;
     c.init().then((_) {
       if (mounted) setState(() => _ready = true);
     });
   }
 
+  /// The phone takes the player away in the background, so it must not seem to play on.
+  late final _lifecycle = AppLifecycleListener(onHide: c.pause);
+
   @override
   void dispose() {
+    _lifecycle.dispose();
     c.dispose();
     super.dispose();
   }
@@ -52,7 +57,7 @@ class _EditorScreenState extends State<EditorScreen> {
     final l = AppLocalizations.of(context);
     final navigator = Navigator.of(context, rootNavigator: true);
     final aspect = c.frameAspect;
-    await c.releasePlayers();
+    await c.releasePlayer();
     if (!mounted) return;
 
     final exporter = Exporter();
@@ -82,7 +87,7 @@ class _EditorScreenState extends State<EditorScreen> {
       message = '${l.exportFailed}\n$reason';
     }
     navigator.pop();
-    unawaited(c.restorePlayers());
+    unawaited(c.restorePlayer());
     if (!mounted) return;
     if (saved != null) {
       await showModalBottomSheet<void>(context: context, builder: (_) => _SavedSheet(path: saved!));
@@ -116,7 +121,7 @@ class _EditorScreenState extends State<EditorScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                leading: const Icon(Icons.mic, color: KadrColors.voiceStroke),
+                leading: Icon(Icons.mic, color: KadrColors.voiceStroke),
                 title: Text(l.recordVoice),
                 onTap: () => Navigator.pop(context, true),
               ),
@@ -281,7 +286,7 @@ class _EditorScreenState extends State<EditorScreen> {
           children: [
             IconButton(
               tooltip: l.close,
-              icon: const Icon(Icons.close, color: KadrColors.text),
+              icon: Icon(Icons.close, color: KadrColors.text),
               onPressed: () => Navigator.of(context).pop(),
             ),
             const Spacer(),
@@ -299,8 +304,8 @@ class _EditorScreenState extends State<EditorScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(_resolution, style: const TextStyle(fontSize: 13, color: KadrColors.text)),
-                    const Icon(Icons.expand_more, size: 16, color: KadrColors.text),
+                    Text(_resolution, style: TextStyle(fontSize: 13, color: KadrColors.text)),
+                    Icon(Icons.expand_more, size: 16, color: KadrColors.text),
                   ],
                 ),
               ),
@@ -325,12 +330,12 @@ class _EditorScreenState extends State<EditorScreen> {
 
   Widget _preview(AppLocalizations l) {
     return ColoredBox(
-      color: Colors.black,
+      color: KadrColors.stage,
       child: Center(
         child: !_ready
-            ? const CircularProgressIndicator(color: KadrColors.accent)
+            ? CircularProgressIndicator(color: KadrColors.accent)
             : c.project.clips.isEmpty
-                ? Text(l.addVideoToStart, style: const TextStyle(color: KadrColors.textSecondary))
+                ? Text(l.addVideoToStart, style: TextStyle(color: KadrColors.textSecondary))
                 : Preview(controller: c),
       ),
     );
@@ -348,12 +353,15 @@ class _EditorScreenState extends State<EditorScreen> {
               children: [
                 Directionality(
                   textDirection: TextDirection.ltr,
-                  child: Text.rich(
+                  child: ValueListenableBuilder(
+                    valueListenable: c.clock,
+                    builder: (context, time, _) => Text.rich(
                     TextSpan(children: [
-                      TextSpan(text: timecode(c.currentTime), style: const TextStyle(color: KadrColors.text)),
-                      TextSpan(text: ' / ${timecode(c.duration)}', style: const TextStyle(color: KadrColors.textSecondary)),
+                      TextSpan(text: timecode(time), style: TextStyle(color: KadrColors.text)),
+                      TextSpan(text: ' / ${timecode(c.duration)}', style: TextStyle(color: KadrColors.textSecondary)),
                     ]),
                     style: const TextStyle(fontSize: 12, fontFeatures: [FontFeature.tabularFigures()]),
+                  ),
                   ),
                 ),
                 const Spacer(),
@@ -442,7 +450,7 @@ class _SavedSheet extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.check_circle, color: KadrColors.accent, size: 44),
+            Icon(Icons.check_circle, color: KadrColors.accent, size: 44),
             const SizedBox(height: 10),
             Text(l.exportSaved, style: const TextStyle(fontSize: 16)),
             const SizedBox(height: 16),
@@ -516,7 +524,7 @@ class _TextEditSheetState extends State<_TextEditSheet> {
                 children: [
                   IconButton(
                     tooltip: l.delete,
-                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                    icon: Icon(Icons.delete_outline, color: KadrColors.danger),
                     onPressed: () => Navigator.pop(context, _TextEditResult(delete: true)),
                   ),
                   Expanded(
@@ -524,7 +532,7 @@ class _TextEditSheetState extends State<_TextEditSheet> {
                   ),
                   IconButton(
                     tooltip: l.done,
-                    icon: const Icon(Icons.check, color: KadrColors.accent),
+                    icon: Icon(Icons.check, color: KadrColors.accent),
                     onPressed: () => Navigator.pop(
                       context,
                       _TextEditResult(
@@ -586,13 +594,13 @@ class _TextEditSheetState extends State<_TextEditSheet> {
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(l.textBox, style: const TextStyle(fontSize: 14, color: KadrColors.textSecondary)),
+                title: Text(l.textBox, style: TextStyle(fontSize: 14, color: KadrColors.textSecondary)),
                 value: _boxed,
                 onChanged: (v) => setState(() => _boxed = v),
               ),
               Row(
                 children: [
-                  Text(l.size, style: const TextStyle(color: KadrColors.textSecondary)),
+                  Text(l.size, style: TextStyle(color: KadrColors.textSecondary)),
                   Expanded(
                     child: Slider(
                       value: _size.clamp(TextItem.minSize, TextItem.maxSize).toDouble(),
@@ -606,7 +614,7 @@ class _TextEditSheetState extends State<_TextEditSheet> {
               ),
               Row(
                 children: [
-                  Text(l.duration, style: const TextStyle(color: KadrColors.textSecondary)),
+                  Text(l.duration, style: TextStyle(color: KadrColors.textSecondary)),
                   Expanded(
                     child: Slider(
                       value: _duration.clamp(0.5, 10),

@@ -85,16 +85,6 @@ class MediaLibrary {
     }
   }
 
-  /// Width / height of a photo saved by [importClips].
-  static Future<double> imageAspect(String fileName) async {
-    final buffer = await ui.ImmutableBuffer.fromFilePath(pathFor(fileName));
-    final info = await ui.ImageDescriptor.encoded(buffer);
-    final aspect = info.width / info.height;
-    info.dispose();
-    buffer.dispose();
-    return aspect;
-  }
-
   /// Copies a file inside the media folder and returns the new name.
   static Future<String> copy(String fileName) async {
     final name = '${newId()}.${fileName.split('.').last}';

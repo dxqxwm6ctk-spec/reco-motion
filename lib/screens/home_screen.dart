@@ -8,6 +8,7 @@ import '../editor/editor_screen.dart';
 import '../l10n/app_localizations.dart';
 import '../models/project.dart';
 import '../services/project_store.dart';
+import '../services/theme_setting.dart';
 import '../services/thumbnails.dart';
 import '../theme.dart';
 import '../widgets/tool_button.dart';
@@ -16,9 +17,10 @@ import '../widgets/tool_button.dart';
 final privacyPolicyUrl = Uri.parse('https://dxqxwm6ctk-spec.github.io/reco-motion/privacy.html');
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.store});
+  const HomeScreen({super.key, required this.store, required this.theme});
 
   final ProjectStore store;
+  final ThemeSetting theme;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -68,8 +70,8 @@ class _HomeScreenState extends State<HomeScreen> {
               onTap: () => Navigator.pop(context, 'duplicate'),
             ),
             ListTile(
-              leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
-              title: Text(l.delete, style: const TextStyle(color: Colors.redAccent)),
+              leading: Icon(Icons.delete_outline, color: KadrColors.danger),
+              title: Text(l.delete, style: TextStyle(color: KadrColors.danger)),
               onTap: () => Navigator.pop(context, 'delete'),
             ),
           ],
@@ -90,6 +92,37 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!mounted) return;
     final name = await showDialog<String>(context: context, builder: (_) => _RenameDialog(name: project.name));
     if (name != null) await widget.store.rename(project, name);
+  }
+
+  Future<void> _chooseTheme() async {
+    final l = AppLocalizations.of(context);
+    final mode = await showModalBottomSheet<ThemeMode>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 16),
+            Text(l.appearance, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            for (final (mode, icon, name) in [
+              (ThemeMode.dark, Icons.dark_mode_outlined, l.themeDark),
+              (ThemeMode.light, Icons.light_mode_outlined, l.themeLight),
+              (ThemeMode.system, Icons.smartphone, l.themeSystem),
+            ])
+              ListTile(
+                leading: Icon(icon),
+                title: Text(name),
+                selected: mode == widget.theme.value,
+                trailing: mode == widget.theme.value ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(context, mode),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (mode != null) await widget.theme.choose(mode);
   }
 
   Future<void> _openPrivacyPolicy() async {
@@ -131,7 +164,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             children: [
                               Text(l.projects, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
                               const SizedBox(width: 4),
-                              Text('(${projects.length})', style: const TextStyle(fontSize: 13, color: KadrColors.textSecondary)),
+                              Text('(${projects.length})', style: TextStyle(fontSize: 13, color: KadrColors.textSecondary)),
                             ],
                           ),
                           const SizedBox(height: 12),
@@ -139,7 +172,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             SizedBox(
                               height: 120,
                               child: Center(
-                                child: Text(l.noProjects, style: const TextStyle(color: KadrColors.textSecondary)),
+                                child: Text(l.noProjects, style: TextStyle(color: KadrColors.textSecondary)),
                               ),
                             ),
                         ],
@@ -171,13 +204,13 @@ class _HomeScreenState extends State<HomeScreen> {
                           children: [
                             TextButton(
                               onPressed: _openPrivacyPolicy,
-                              child: Text(l.privacyPolicy, style: const TextStyle(fontSize: 12, color: KadrColors.textSecondary)),
+                              child: Text(l.privacyPolicy, style: TextStyle(fontSize: 12, color: KadrColors.textSecondary)),
                             ),
                             TextButton(
                               onPressed: () => showLicensePage(context: context, applicationName: l.appName),
                               child: Text(
                                 MaterialLocalizations.of(context).licensesPageTitle,
-                                style: const TextStyle(fontSize: 12, color: KadrColors.textSecondary),
+                                style: TextStyle(fontSize: 12, color: KadrColors.textSecondary),
                               ),
                             ),
                           ],
@@ -200,7 +233,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const CircularProgressIndicator(color: KadrColors.accent),
+                        CircularProgressIndicator(color: KadrColors.accent),
                         const SizedBox(height: 12),
                         Text(l.importing),
                       ],
@@ -227,8 +260,14 @@ class _HomeScreenState extends State<HomeScreen> {
             // The slogan is English in both languages, so its full stop must stay at the end.
             Text(l.tagline,
                 textDirection: TextDirection.ltr,
-                style: const TextStyle(fontSize: 10, color: KadrColors.textSecondary)),
+                style: TextStyle(fontSize: 10, color: KadrColors.textSecondary)),
           ],
+        ),
+        const Spacer(),
+        IconButton(
+          onPressed: _chooseTheme,
+          tooltip: l.appearance,
+          icon: Icon(Icons.brightness_6_outlined, color: KadrColors.text),
         ),
       ],
     );
@@ -249,8 +288,8 @@ class _HomeScreenState extends State<HomeScreen> {
               Container(
                 width: 48,
                 height: 48,
-                decoration: const BoxDecoration(color: KadrColors.accent, shape: BoxShape.circle),
-                child: const Icon(Icons.add, color: KadrColors.onAccent, size: 26),
+                decoration: BoxDecoration(color: KadrColors.accent, shape: BoxShape.circle),
+                child: Icon(Icons.add, color: KadrColors.onAccent, size: 26),
               ),
               const SizedBox(height: 10),
               Text(l.newProject, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
@@ -284,11 +323,11 @@ class _ProjectCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  const ColoredBox(color: KadrColors.surface),
+                  ColoredBox(color: KadrColors.surface),
                   if (first != null)
                     FutureBuilder<File?>(
                       future: Thumbnails.frame(first.fileName, first.sourceStart + 0.5, size: 240),
-                      builder: (context, snap) => snap.data == null ? const SizedBox.shrink() : Image.file(snap.data!, fit: BoxFit.cover),
+                      builder: (context, snap) => snap.data == null ? const SizedBox.shrink() : Image.file(snap.data!, fit: BoxFit.cover, cacheWidth: 360),
                     ),
                   PositionedDirectional(
                     start: 6,

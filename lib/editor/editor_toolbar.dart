@@ -82,7 +82,7 @@ class EditorToolbar extends StatelessWidget {
 
     return Container(
       height: 76,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: KadrColors.bg,
         border: Border(top: BorderSide(color: KadrColors.line)),
       ),
@@ -92,7 +92,7 @@ class EditorToolbar extends StatelessWidget {
             IconButton(
               tooltip: l.backToTools,
               onPressed: c.clearSelection,
-              icon: const Icon(Icons.chevron_left, color: KadrColors.text),
+              icon: Icon(Icons.chevron_left, color: KadrColors.text),
             ),
             Container(width: 1, height: 36, color: KadrColors.line),
           ],

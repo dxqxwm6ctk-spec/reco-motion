@@ -79,6 +79,8 @@ void main() {
         await finger.moveBy(Offset(dx / 10, dy / 10));
         await settle(30);
       }
+      // At rest, or the timeline slides on.
+      await settle(150);
       await finger.up();
       await settle();
     }

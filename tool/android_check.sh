@@ -1,0 +1,47 @@
+#!/bin/bash
+# Builds the app with one integration test, runs it on an emulator and takes the screenshots it
+# asks for. For a Linux build machine. TEST is engine, export or editor.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p shots media
+export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+sudo chmod 666 /dev/kvm
+command -v ffmpeg > /dev/null || { sudo apt-get update -q; sudo apt-get install -yq ffmpeg > /dev/null; }
+
+cp store/design/media/* media/
+ffmpeg -v error -y -f lavfi -i color=red:s=720x1280:r=30:d=3 -f lavfi -i sine=440:d=3 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest media/a.mp4
+ffmpeg -v error -y -f lavfi -i color=blue:s=1280x720:r=30:d=3 -c:v libx264 -pix_fmt yuv420p media/b.mp4
+ffmpeg -v error -y -f lavfi -i sine=880:d=10 -c:a aac media/m.m4a
+
+D=/data/local/tmp/reco
+ARGS="--dart-define=MEDIA_DIR=$D"
+if [ "$TEST" = editor ]; then ARGS="$ARGS --dart-define=SHOTS=true"; fi
+flutter pub get > /dev/null
+flutter build apk --debug --target-platform android-x64 -t "integration_test/${TEST}_test.dart" $ARGS 2>&1 | tail -n 40
+
+IMAGE="system-images;android-35;google_apis;x86_64"
+{ yes || true; } | sdkmanager --licenses > /dev/null 2>&1 || true
+sdkmanager "$IMAGE" emulator platform-tools > /dev/null
+echo no | avdmanager create avd -n check -k "$IMAGE" -d pixel_5 --force
+emulator -avd check -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > shots/emulator.log 2>&1 &
+timeout 300 adb wait-for-device
+timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2> /dev/null | tr -d "\r")" = 1 ]; do sleep 2; done'
+adb shell mkdir -p $D
+adb push media/. $D/ > /dev/null
+adb shell chmod -R 777 $D
+adb install -r -g build/app/outputs/flutter-apk/app-debug.apk
+adb logcat -c || true
+
+# The screenshots are taken from the lines the test prints.
+set +e
+timeout 1200 flutter test "integration_test/${TEST}_test.dart" -d emulator-5554 $ARGS 2>&1 | while IFS= read -r line; do
+  echo "$line"
+  case "$line" in
+    *"ENGINE FILE "*) adb exec-out run-as com.alhasan.recomotion cat "${line##*ENGINE FILE }" < /dev/null > shots/export.mp4 ;;
+    *"SHOT "*) sleep 1; adb exec-out screencap -p < /dev/null > "shots/${line##*SHOT }.png" ;;
+  esac
+done | tee shots/test.log
+RESULT=${PIPESTATUS[0]}
+adb logcat -d > shots/logcat.txt
+adb emu kill
+exit "$RESULT"

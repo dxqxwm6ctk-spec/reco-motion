@@ -14,6 +14,7 @@ class Project {
     DateTime? createdAt,
     DateTime? updatedAt,
     List<VideoClip>? clips,
+    List<LayerItem>? layers,
     List<AudioItem>? audio,
     List<TextItem>? texts,
     List<TextItem>? captions,
@@ -23,6 +24,7 @@ class Project {
         createdAt = createdAt ?? DateTime.now(),
         updatedAt = updatedAt ?? DateTime.now(),
         clips = clips ?? [],
+        layers = layers ?? [],
         audio = audio ?? [],
         texts = texts ?? [],
         captions = captions ?? [];
@@ -40,6 +42,9 @@ class Project {
 
   /// Main video track, played one after another.
   final List<VideoClip> clips;
+
+  /// Videos and photos over the main track, from the lowest to the highest.
+  final List<LayerItem> layers;
 
   /// Voiceover and music items, placed freely on their own tracks.
   final List<AudioItem> audio;
@@ -80,6 +85,7 @@ class Project {
         'createdAt': createdAt.toIso8601String(),
         'updatedAt': updatedAt.toIso8601String(),
         'clips': clips.map((e) => e.toJson()).toList(),
+        'layers': layers.map((e) => e.toJson()).toList(),
         'audio': audio.map((e) => e.toJson()).toList(),
         'texts': texts.map((e) => e.toJson()).toList(),
         'captions': captions.map((e) => e.toJson()).toList(),
@@ -93,6 +99,7 @@ class Project {
         createdAt: DateTime.parse(json['createdAt'] as String),
         updatedAt: DateTime.parse(json['updatedAt'] as String),
         clips: _list(json['clips'], VideoClip.fromJson),
+        layers: _list(json['layers'], LayerItem.fromJson),
         audio: _list(json['audio'], AudioItem.fromJson),
         texts: _list(json['texts'], TextItem.fromJson),
         captions: _list(json['captions'], TextItem.fromJson),
@@ -225,6 +232,61 @@ class VideoClip {
 }
 
 double _atLeast(double min, double value) => value < min ? min : value;
+
+/// A video or photo that floats over the main track.
+class LayerItem {
+  LayerItem({
+    required this.clip,
+    required this.start,
+    this.x = 0.5,
+    this.y = 0.5,
+    this.scale = 0.5,
+    this.rotation = 0,
+    this.opacity = 1,
+  });
+
+  /// What it shows: the file, the part of it, its speed, sound and filter.
+  final VideoClip clip;
+
+  String get id => clip.id;
+
+  /// Position on the timeline, in seconds.
+  double start;
+  double get end => start + clip.duration;
+
+  /// Centre in the frame, from 0 to 1.
+  double x;
+  double y;
+
+  /// 1 fits the whole frame.
+  double scale;
+
+  /// Degrees, clockwise.
+  double rotation;
+
+  /// From 0 to 1.
+  double opacity;
+
+  Map<String, dynamic> toJson() => {
+        'clip': clip.toJson(),
+        'start': start,
+        'x': x,
+        'y': y,
+        'scale': scale,
+        'rotation': rotation,
+        'opacity': opacity,
+      };
+
+  factory LayerItem.fromJson(Map<String, dynamic> json) => LayerItem(
+        clip: VideoClip.fromJson(json['clip'] as Map<String, dynamic>),
+        start: (json['start'] as num).toDouble(),
+        x: (json['x'] as num).toDouble(),
+        y: (json['y'] as num).toDouble(),
+        scale: (json['scale'] as num).toDouble(),
+        rotation: (json['rotation'] as num).toDouble(),
+        opacity: (json['opacity'] as num).toDouble(),
+      );
+}
 
 enum AudioKind { voiceover, music }
 

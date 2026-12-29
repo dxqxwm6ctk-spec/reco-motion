@@ -271,7 +271,7 @@ Future<void> showFormatSheet(BuildContext context, EditorController c) {
         builder: (context, setState) => SwitchListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 6),
           title: Text(l.fillFrame, style: const TextStyle(fontSize: 14)),
-          subtitle: Text(l.fillFrameHint, style: const TextStyle(fontSize: 12, color: KadrColors.textSecondary)),
+          subtitle: Text(l.fillFrameHint, style: TextStyle(fontSize: 12, color: KadrColors.textSecondary)),
           value: fill,
           onChanged: (v) {
             setState(() => fill = v);
@@ -368,7 +368,7 @@ class _RecordSheetState extends State<RecordSheet> {
         FilledButton.icon(
           onPressed: _toggle,
           style: FilledButton.styleFrom(
-            backgroundColor: on ? Colors.redAccent : KadrColors.accent,
+            backgroundColor: on ? KadrColors.danger : KadrColors.accent,
             foregroundColor: on ? Colors.white : KadrColors.onAccent,
           ),
           icon: Icon(on ? Icons.stop : Icons.mic),
@@ -378,7 +378,7 @@ class _RecordSheetState extends State<RecordSheet> {
         Text(
           _error ?? l.recordHint,
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12, color: _error == null ? KadrColors.textSecondary : Colors.redAccent),
+          style: TextStyle(fontSize: 12, color: _error == null ? KadrColors.textSecondary : KadrColors.danger),
         ),
       ],
     );

@@ -105,5 +105,9 @@
         "type": "int"
       }
     }
-  }
+  },
+  "appearance": "Appearance",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "themeSystem": "Same as phone"
 }

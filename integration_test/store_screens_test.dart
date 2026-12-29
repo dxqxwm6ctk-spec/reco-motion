@@ -13,6 +13,7 @@ import 'package:kadr/main.dart';
 import 'package:kadr/models/project.dart';
 import 'package:kadr/services/media_library.dart';
 import 'package:kadr/services/project_store.dart';
+import 'package:kadr/services/theme_setting.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _media = String.fromEnvironment('MEDIA_DIR');
@@ -73,7 +74,7 @@ void main() {
       );
       await store.save(main);
 
-      await tester.pumpWidget(KadrApp(key: UniqueKey(), store: store));
+      await tester.pumpWidget(KadrApp(key: UniqueKey(), store: store, theme: ThemeSetting()));
       await settle(tester, 4);
       await shoot(tester, '$lang-home');
 
@@ -81,7 +82,7 @@ void main() {
       await settle(tester, 5);
       final c = tester.widget<Timeline>(find.byType(Timeline)).controller;
       // The editor goes back to the start when the videos finish loading.
-      for (var i = 0; i < 120 && c.activeVideo == null; i++) {
+      for (var i = 0; i < 120 && c.textureId == null; i++) {
         await tester.pump(const Duration(milliseconds: 500));
       }
       await settle(tester, 1);

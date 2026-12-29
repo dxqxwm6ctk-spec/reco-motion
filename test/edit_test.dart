@@ -59,9 +59,6 @@ void main() {
     final t = p.transitions;
     expect([for (final x in t) x.cut], [4.0, 4.5]);
     expect(t[0].end, lessThanOrEqualTo(t[1].start));
-    expect(t[0].amountAt(4), 1);
-    expect(t[0].amountAt(3.8), closeTo(0.5, 1e-9));
-    expect(t[0].amountAt(1), 0);
   });
 
   test('a copy of a project has its own id and the same content', () {

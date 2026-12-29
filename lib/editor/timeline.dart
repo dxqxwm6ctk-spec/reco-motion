@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -42,7 +43,7 @@ class Timeline extends StatefulWidget {
   State<Timeline> createState() => _TimelineState();
 }
 
-class _TimelineState extends State<Timeline> {
+class _TimelineState extends State<Timeline> with SingleTickerProviderStateMixin {
   static const _headerWidth = 44.0;
   static const _gap = 8.0;
   static const _inset = 8.0;
@@ -50,7 +51,23 @@ class _TimelineState extends State<Timeline> {
   double? _zoomStart;
   bool _scrubbing = false;
 
+  /// Lets the tracks slide on after a quick swipe. Its value is the playhead in pixels.
+  late final _slide = AnimationController.unbounded(vsync: this)..addListener(_slid);
+
   EditorController get c => widget.controller;
+
+  void _slid() {
+    if (!_slide.isAnimating) return;
+    final time = _slide.value / c.pixelsPerSecond;
+    if (c.isPlaying || time < 0 || time > c.duration) _slide.stop();
+    if (!c.isPlaying) c.seek(time);
+  }
+
+  @override
+  void dispose() {
+    _slide.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -62,9 +79,19 @@ class _TimelineState extends State<Timeline> {
         builder: (context, constraints) {
           final laneWidth = math.max(0.0, constraints.maxWidth - _inset - _headerWidth - _gap);
           final pps = c.pixelsPerSecond;
-          final offset = laneWidth / 2 - c.currentTime * pps;
+          // Where time 0 is when the playhead is there. The tracks are built once around it and only
+          // moved afterwards, so scrolling builds nothing again.
+          final offset = laneWidth / 2;
+          final length = [
+            c.duration,
+            for (final a in c.project.audio) a.start + a.duration,
+            for (final t in [...c.project.texts, ...c.project.captions]) t.start + t.duration,
+          ].reduce(math.max);
+          Widget moving(Widget child) => _Moving(clock: c.clock, pps: pps, width: laneWidth + length * pps, child: child);
 
-          return GestureDetector(
+          return Listener(
+            onPointerDown: (_) => _slide.stop(),
+            child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onScaleStart: (d) {
               _zoomStart = c.pixelsPerSecond;
@@ -80,8 +107,12 @@ class _TimelineState extends State<Timeline> {
                 c.seek(c.currentTime - d.focalPointDelta.dx / c.pixelsPerSecond);
               }
             },
-            onScaleEnd: (_) {
+            onScaleEnd: (d) {
               _zoomStart = null;
+              final speed = -d.velocity.pixelsPerSecond.dx;
+              if (_scrubbing && d.pointerCount == 0 && speed.abs() > 100) {
+                _slide.animateWith(ClampingScrollSimulation(position: c.currentTime * c.pixelsPerSecond, velocity: speed));
+              }
               _scrubbing = false;
             },
             child: Stack(
@@ -92,23 +123,24 @@ class _TimelineState extends State<Timeline> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _row(16, laneWidth, const SizedBox.shrink(),
-                          _Ruler(offset: offset, pps: pps, duration: c.duration)),
+                          _Ruler(clock: c.clock, offset: offset, pps: pps, duration: c.duration)),
                       const SizedBox(height: 6),
                       _row(56, laneWidth, _CoverHeader(clip: c.project.clips.firstOrNull),
-                          _VideoLane(controller: c, offset: offset, pps: pps, onAdd: widget.onAddVideo, addLabel: l.addMedia)),
+                          _VideoLane(controller: c, moving: moving, laneWidth: laneWidth, pps: pps, onAdd: widget.onAddVideo, addLabel: l.addMedia)),
                       const SizedBox(height: 6),
                       _row(34, laneWidth, _TrackHeader(icon: Icons.mic, color: KadrColors.voiceStroke, label: l.voiceoverTrack),
-                          _AudioLane(controller: c, kind: AudioKind.voiceover, offset: offset, pps: pps,
+                          _AudioLane(controller: c, kind: AudioKind.voiceover, moving: moving, offset: offset, pps: pps,
                               addLabel: l.addVoiceover, onAdd: () => widget.onAddAudio(AudioKind.voiceover))),
                       const SizedBox(height: 6),
                       _row(34, laneWidth, _TrackHeader(icon: Icons.music_note, color: KadrColors.musicStroke, label: l.musicTrack),
-                          _AudioLane(controller: c, kind: AudioKind.music, offset: offset, pps: pps,
+                          _AudioLane(controller: c, kind: AudioKind.music, moving: moving, offset: offset, pps: pps,
                               addLabel: l.addMusic, onAdd: () => widget.onAddAudio(AudioKind.music))),
                       const SizedBox(height: 6),
                       _row(30, laneWidth, _TrackHeader(icon: Icons.text_fields, color: KadrColors.textTrack, label: l.textTrack),
                           _ItemLane(
                             controller: c,
                             items: c.project.texts,
+                            moving: moving,
                             offset: offset,
                             pps: pps,
                             fill: KadrColors.textTrack,
@@ -123,6 +155,7 @@ class _TimelineState extends State<Timeline> {
                           _ItemLane(
                             controller: c,
                             items: c.project.captions,
+                            moving: moving,
                             offset: offset,
                             pps: pps,
                             fill: KadrColors.caption,
@@ -144,15 +177,16 @@ class _TimelineState extends State<Timeline> {
                     child: Container(
                       width: 2,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: KadrColors.text,
                         borderRadius: BorderRadius.circular(1),
-                        boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 2)],
+                        boxShadow: [BoxShadow(color: KadrColors.bg, blurRadius: 2)],
                       ),
                     ),
                   ),
                 ),
               ],
             ),
+          ),
           );
         },
       ),
@@ -168,6 +202,33 @@ class _TimelineState extends State<Timeline> {
           const SizedBox(width: _gap),
           SizedBox(width: laneWidth, height: height, child: ClipRect(child: lane)),
         ],
+      ),
+    );
+  }
+}
+
+/// Puts a wrapper around the part of a lane that scrolls.
+typedef _MovingBuilder = Widget Function(Widget child);
+
+/// Content of a lane, [width] wide, shifted by the playhead without being built or drawn again.
+class _Moving extends StatelessWidget {
+  const _Moving({required this.clock, required this.pps, required this.width, required this.child});
+
+  final ValueListenable<double> clock;
+  final double pps;
+  final double width;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return OverflowBox(
+      alignment: Alignment.centerLeft,
+      minWidth: width,
+      maxWidth: width,
+      child: ValueListenableBuilder<double>(
+        valueListenable: clock,
+        builder: (context, time, child) => Transform.translate(offset: Offset(-time * pps, 0), child: child),
+        child: RepaintBoundary(child: child),
       ),
     );
   }
@@ -207,10 +268,10 @@ class _CoverHeader extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          const ColoredBox(color: KadrColors.surface),
+          ColoredBox(color: KadrColors.surface),
           if (clip != null)
             Opacity(opacity: 0.45, child: _Frame(fileName: clip!.fileName, seconds: clip!.sourceStart + 0.2)),
-          const Icon(Icons.movie_outlined, size: 18, color: KadrColors.text),
+          Icon(Icons.movie_outlined, size: 18, color: KadrColors.text),
         ],
       ),
     );
@@ -220,38 +281,43 @@ class _CoverHeader extends StatelessWidget {
 // MARK: - Ruler
 
 class _Ruler extends StatelessWidget {
-  const _Ruler({required this.offset, required this.pps, required this.duration});
+  const _Ruler({required this.clock, required this.offset, required this.pps, required this.duration});
 
+  final ValueListenable<double> clock;
   final double offset;
   final double pps;
   final double duration;
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(painter: _RulerPainter(offset, pps, duration), size: Size.infinite);
+    return RepaintBoundary(child: CustomPaint(painter: _RulerPainter(clock, offset, pps, duration), size: Size.infinite));
   }
 }
 
 class _RulerPainter extends CustomPainter {
-  _RulerPainter(this.offset, this.pps, this.duration);
+  _RulerPainter(this.clock, this.zero, this.pps, this.duration) : super(repaint: clock);
 
-  final double offset;
+  final ValueListenable<double> clock;
+
+  final Color color = KadrColors.textMuted;
+  final double zero;
   final double pps;
   final double duration;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final offset = zero - clock.value * pps;
     final step = pps >= 90 ? 1.0 : (pps >= 40 ? 2.0 : 5.0);
     final firstVisible = math.max(0.0, -offset / pps);
     var t = (firstVisible / step).floorToDouble() * step;
-    final dot = Paint()..color = KadrColors.textMuted;
+    final dot = Paint()..color = color;
     while (t <= duration + step) {
       final x = offset + t * pps;
       if (x > size.width + 30) break;
       final tp = TextPainter(
         text: TextSpan(
           text: timecode(t),
-          style: const TextStyle(fontSize: 10, color: KadrColors.textMuted, fontFeatures: [FontFeature.tabularFigures()]),
+          style: TextStyle(fontSize: 10, color: color, fontFeatures: const [FontFeature.tabularFigures()]),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
@@ -262,7 +328,7 @@ class _RulerPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RulerPainter old) => old.offset != offset || old.pps != pps || old.duration != duration;
+  bool shouldRepaint(_RulerPainter old) => old.zero != zero || old.pps != pps || old.duration != duration || old.color != color;
 }
 
 // MARK: - Video lane
@@ -270,14 +336,16 @@ class _RulerPainter extends CustomPainter {
 class _VideoLane extends StatefulWidget {
   const _VideoLane({
     required this.controller,
-    required this.offset,
+    required this.moving,
+    required this.laneWidth,
     required this.pps,
     required this.onAdd,
     required this.addLabel,
   });
 
   final EditorController controller;
-  final double offset;
+  final _MovingBuilder moving;
+  final double laneWidth;
   final double pps;
   final VoidCallback onAdd;
   final String addLabel;
@@ -333,7 +401,7 @@ class _VideoLaneState extends State<_VideoLane> {
 
   void _move(LongPressMoveUpdateDetails d) {
     final box = context.findRenderObject()! as RenderBox;
-    final time = (box.globalToLocal(d.globalPosition).dx - widget.offset) / widget.pps;
+    final time = (box.globalToLocal(d.globalPosition).dx - widget.laneWidth / 2) / widget.pps + c.currentTime;
     final clips = c.project.clips;
     final starts = c.project.clipStarts;
     var target = 0;
@@ -368,7 +436,7 @@ class _VideoLaneState extends State<_VideoLane> {
   Widget build(BuildContext context) {
     final clips = c.project.clips;
     final starts = c.project.clipStarts;
-    final offset = widget.offset;
+    final offset = widget.laneWidth / 2;
     final pps = widget.pps;
     var shift = 0.0;
 
@@ -378,9 +446,10 @@ class _VideoLaneState extends State<_VideoLane> {
       if (clip.id == _trimmingStart) shift = _lengthBefore - clip.duration;
       final moving = clip.id == _movingId;
       final width = math.max(4.0, clip.duration * pps - 2);
+      final left = offset + (starts[i] + shift) * pps + (moving ? _movedBy : 0);
       strips.add(Positioned(
         key: ValueKey(clip.id),
-        left: offset + (starts[i] + shift) * pps + (moving ? _movedBy : 0),
+        left: left,
         top: 0,
         bottom: 0,
         width: width,
@@ -396,6 +465,10 @@ class _VideoLaneState extends State<_VideoLane> {
             opacity: moving ? 0.7 : 1,
             child: _ClipStrip(
               clip: clip,
+              clock: c.clock,
+              pps: pps,
+              left: left,
+              laneWidth: widget.laneWidth,
               width: width,
               selected: c.selectedId == clip.id,
               onTrimBegin: (start) => _beginTrim(clip, start: start),
@@ -410,6 +483,7 @@ class _VideoLaneState extends State<_VideoLane> {
     return Stack(
       clipBehavior: Clip.none,
       children: [
+        widget.moving(Stack(clipBehavior: Clip.none, children: [
         ...strips,
         for (var i = 1; i < clips.length; i++)
           if (clips[i].transition != ClipTransition.none && _movingId == null && _trimmingStart == null)
@@ -421,7 +495,7 @@ class _VideoLaneState extends State<_VideoLane> {
                   width: 18,
                   height: 18,
                   decoration: BoxDecoration(color: KadrColors.accent, borderRadius: BorderRadius.circular(5)),
-                  child: const Icon(Icons.compare_arrows, size: 13, color: KadrColors.onAccent),
+                  child: Icon(Icons.compare_arrows, size: 13, color: KadrColors.onAccent),
                 ),
               ),
             ),
@@ -432,6 +506,7 @@ class _VideoLaneState extends State<_VideoLane> {
             bottom: 0,
             child: Container(width: 4, color: KadrColors.accent),
           ),
+        ])),
         Positioned(
           right: 10,
           top: 8,
@@ -441,14 +516,13 @@ class _VideoLaneState extends State<_VideoLane> {
               color: KadrColors.text,
               borderRadius: BorderRadius.circular(10),
               elevation: 6,
-              shadowColor: KadrColors.bg,
               child: InkWell(
                 borderRadius: BorderRadius.circular(10),
                 onTap: widget.onAdd,
-                child: const SizedBox(
+                child: SizedBox(
                   width: 40,
                   height: 40,
-                  child: Icon(Icons.add, color: KadrColors.onAccent, size: 24),
+                  child: Icon(Icons.add, color: KadrColors.bg, size: 24),
                 ),
               ),
             ),
@@ -463,6 +537,10 @@ class _VideoLaneState extends State<_VideoLane> {
 class _ClipStrip extends StatelessWidget {
   const _ClipStrip({
     required this.clip,
+    required this.clock,
+    required this.pps,
+    required this.left,
+    required this.laneWidth,
     required this.width,
     required this.selected,
     required this.onTrimBegin,
@@ -475,43 +553,29 @@ class _ClipStrip extends StatelessWidget {
   final void Function(bool start) onTrimEnd;
 
   final VideoClip clip;
+  final ValueListenable<double> clock;
+  final double pps;
+
+  /// Where it is in the lane when the playhead is at 0.
+  final double left;
+  final double laneWidth;
   final double width;
   final bool selected;
 
-  static const _frameWidth = 32.0;
-
   @override
   Widget build(BuildContext context) {
-    final count = (width / _frameWidth).ceil().clamp(1, 80);
-
     return Stack(
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(6),
-          child: OverflowBox(
-            alignment: Alignment.centerLeft,
-            maxWidth: count * _frameWidth,
-            child: Row(
-              children: [
-                for (var i = 0; i < count; i++)
-                  SizedBox(
-                    width: _frameWidth,
-                    height: 56,
-                    child: _Frame(
-                      fileName: clip.fileName,
-                      seconds: clip.sourceAt(clip.duration * (i + 0.5) / count),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+          child: _Frames(clip: clip, clock: clock, pps: pps, left: left, laneWidth: laneWidth, width: width),
         ),
         if (selected) ...[
           Positioned.fill(
             child: IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  border: Border.all(color: Colors.white, width: 2),
+                  border: Border.all(color: KadrColors.text, width: 2),
                   borderRadius: BorderRadius.circular(6),
                 ),
               ),
@@ -596,7 +660,7 @@ class _Handle extends StatelessWidget {
       width: 10,
       height: double.infinity,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: KadrColors.text,
         borderRadius: BorderRadius.horizontal(
           left: Radius.circular(left ? 6 : 0),
           right: Radius.circular(left ? 0 : 6),
@@ -604,6 +668,94 @@ class _Handle extends StatelessWidget {
       ),
       alignment: Alignment.center,
       child: Container(width: 2, height: 16, color: KadrColors.bg),
+    );
+  }
+}
+
+/// The small pictures of a clip, only as many as are near the screen.
+class _Frames extends StatefulWidget {
+  const _Frames({
+    required this.clip,
+    required this.clock,
+    required this.pps,
+    required this.left,
+    required this.laneWidth,
+    required this.width,
+  });
+
+  final VideoClip clip;
+  final ValueListenable<double> clock;
+  final double pps;
+  final double left;
+  final double laneWidth;
+  final double width;
+
+  @override
+  State<_Frames> createState() => _FramesState();
+}
+
+class _FramesState extends State<_Frames> {
+  static const _frameWidth = 32.0;
+  static const _step = 4;
+
+  late (int, int) _shown = _near();
+
+  /// First and last picture, in steps, with half a screen more on both sides.
+  (int, int) _near() {
+    final w = widget;
+    final screen = w.clock.value * w.pps - w.left;
+    final count = (w.width / _frameWidth).ceil();
+    int picture(double x) => (x / _frameWidth / _step).floor() * _step;
+    final first = picture(screen - w.laneWidth / 2).clamp(0, count);
+    final last = (picture(screen + w.laneWidth * 1.5) + _step).clamp(first, count);
+    return (first, last);
+  }
+
+  void _moved() {
+    if (_near() != _shown) setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.clock.addListener(_moved);
+  }
+
+  @override
+  void didUpdateWidget(_Frames old) {
+    super.didUpdateWidget(old);
+    if (old.clock == widget.clock) return;
+    old.clock.removeListener(_moved);
+    widget.clock.addListener(_moved);
+  }
+
+  @override
+  void dispose() {
+    widget.clock.removeListener(_moved);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _shown = _near();
+    final clip = widget.clip;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ColoredBox(color: KadrColors.surface),
+        for (var i = _shown.$1; i < _shown.$2; i++)
+          Positioned(
+            key: ValueKey(i),
+            left: i * _frameWidth,
+            width: _frameWidth,
+            top: 0,
+            bottom: 0,
+            child: _Frame(
+              fileName: clip.fileName,
+              seconds: clip.sourceAt(math.min((i + 0.5) * _frameWidth / widget.pps, clip.duration)),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -620,8 +772,8 @@ class _Frame extends StatelessWidget {
       future: Thumbnails.frame(fileName, seconds),
       builder: (context, snap) {
         final file = snap.data;
-        if (file == null) return const ColoredBox(color: KadrColors.surface);
-        return Image.file(file, fit: BoxFit.cover, gaplessPlayback: true);
+        if (file == null) return ColoredBox(color: KadrColors.surface);
+        return Image.file(file, fit: BoxFit.cover, gaplessPlayback: true, cacheHeight: 160);
       },
     );
   }
@@ -633,6 +785,7 @@ class _AudioLane extends StatelessWidget {
   const _AudioLane({
     required this.controller,
     required this.kind,
+    required this.moving,
     required this.offset,
     required this.pps,
     required this.addLabel,
@@ -641,6 +794,7 @@ class _AudioLane extends StatelessWidget {
 
   final EditorController controller;
   final AudioKind kind;
+  final _MovingBuilder moving;
   final double offset;
   final double pps;
   final String addLabel;
@@ -657,6 +811,7 @@ class _AudioLane extends StatelessWidget {
     return Stack(
       children: [
         const _LaneBackground(),
+        if (items.isNotEmpty) moving(Stack(children: [
         for (final item in items)
           _DragBlock(
             key: ValueKey(item.id),
@@ -671,6 +826,7 @@ class _AudioLane extends StatelessWidget {
             onTrimEnd: item.trimEnd,
             child: _AudioBlock(item: item, fill: fill, stroke: stroke, labelColor: label),
           ),
+        ])),
         if (items.isEmpty) _AddChip(label: addLabel, color: stroke, onTap: onAdd),
       ],
     );
@@ -772,7 +928,7 @@ class _DragBlockState extends State<_DragBlock> {
               IgnorePointer(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    border: Border.all(color: Colors.white, width: 2),
+                    border: Border.all(color: KadrColors.text, width: 2),
                     borderRadius: BorderRadius.circular(6),
                   ),
                 ),
@@ -830,7 +986,7 @@ class _AudioBlock extends StatelessWidget {
               top: 3,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(4)),
+                decoration: BoxDecoration(color: fill.withValues(alpha: 0.85), borderRadius: BorderRadius.circular(4)),
                 child: Text(
                   item.name,
                   maxLines: 1,
@@ -876,6 +1032,7 @@ class _ItemLane extends StatelessWidget {
   const _ItemLane({
     required this.controller,
     required this.items,
+    required this.moving,
     required this.offset,
     required this.pps,
     required this.fill,
@@ -888,6 +1045,7 @@ class _ItemLane extends StatelessWidget {
 
   final EditorController controller;
   final List<TextItem> items;
+  final _MovingBuilder moving;
   final double offset;
   final double pps;
   final Color fill;
@@ -902,6 +1060,7 @@ class _ItemLane extends StatelessWidget {
     return Stack(
       children: [
         const _LaneBackground(),
+        if (items.isNotEmpty) moving(Stack(children: [
         for (final item in items)
           _DragBlock(
             key: ValueKey(item.id),
@@ -928,6 +1087,7 @@ class _ItemLane extends StatelessWidget {
               ),
             ),
           ),
+        ])),
         if (items.isEmpty) _AddChip(label: emptyLabel, color: fill, onTap: onEmptyTap),
       ],
     );

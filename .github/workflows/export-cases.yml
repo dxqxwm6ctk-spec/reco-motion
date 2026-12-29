@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, "feat/**"]
-    paths: ["ios/Runner/VideoExporter.swift", "tool/export_cases/**", ".github/workflows/export-cases.yml"]
+    paths: ["ios/Runner/VideoExporter.swift", "ios/Runner/VideoComposer.swift", "tool/export_cases/**", ".github/workflows/export-cases.yml"]
 
 permissions:
   contents: read

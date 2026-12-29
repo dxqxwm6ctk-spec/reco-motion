@@ -68,8 +68,10 @@ flutter {
 }
 
 dependencies {
-    // Same Media3 version as video_player_android.
-    implementation("androidx.media3:media3-transformer:1.9.2")
-    implementation("androidx.media3:media3-effect:1.9.2")
-    implementation("androidx.media3:media3-common:1.9.2")
+    // Plugins ask for older ones; Gradle gives them all this version.
+    implementation("androidx.media3:media3-transformer:1.11.2")
+    implementation("androidx.media3:media3-effect:1.11.2")
+    implementation("androidx.media3:media3-common:1.11.2")
+    // The preview player is built on it.
+    implementation("androidx.media3:media3-exoplayer:1.11.2")
 }
