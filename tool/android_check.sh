@@ -20,8 +20,8 @@ flutter pub get > /dev/null
 flutter build apk --debug --target-platform android-x64 -t "integration_test/${TEST}_test.dart" $ARGS 2>&1 | tail -n 40
 
 IMAGE="system-images;android-35;google_apis;x86_64"
-{ yes || true; } | sdkmanager --licenses > /dev/null 2>&1 || true
-sdkmanager "$IMAGE" emulator platform-tools > /dev/null
+# Stops here if the machine has not accepted the license of one of these.
+sdkmanager "$IMAGE" emulator platform-tools < /dev/null | tail -n 15
 echo no | avdmanager create avd -n check -k "$IMAGE" -d pixel_5 --force
 emulator -avd check -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > shots/emulator.log 2>&1 &
 timeout 300 adb wait-for-device

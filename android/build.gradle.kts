@@ -15,6 +15,14 @@ subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
+// whisper_ggml asks for a preview of NDK 29. Every module gets the finished release instead.
+subprojects {
+    plugins.withId("com.android.library") {
+        extensions.configure<com.android.build.api.variant.LibraryAndroidComponentsExtension> {
+            finalizeDsl { it.ndkVersion = "29.0.14206865" }
+        }
+    }
+}
 subprojects {
     project.evaluationDependsOn(":app")
 }
