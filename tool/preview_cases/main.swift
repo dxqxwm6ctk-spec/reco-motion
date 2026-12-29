@@ -28,7 +28,9 @@ final class Textures: FlutterTextureRegistry {
 }
 
 let textures = Textures()
-let preview = PreviewPlayer(messenger: Messenger(), textures: textures)
+#if os(iOS)
+  let preview = PreviewPlayer(messenger: Messenger(), textures: textures)
+#endif
 
 @MainActor func call(_ method: String, _ arguments: Any? = nil) async -> Any? {
   await withCheckedContinuation { done in
@@ -61,7 +63,7 @@ func clip(_ file: String, _ start: Double, _ end: Double, _ more: [String: Any] 
 func spec(_ clips: [[String: Any]], _ more: [String: Any] = [:]) -> [String: Any] {
   ["width": 720, "height": 1280, "clips": clips, "audio": [[String: Any]]()].merging(more) { $1 }
 }
-let gray = [Double](repeating: 0, count: 0) + [0.2126, 0.7152, 0.0722, 0, 0.2126, 0.7152, 0.0722, 0, 0.2126, 0.7152, 0.0722, 0]
+let gray = [0.2126, 0.7152, 0.0722, 0, 0.2126, 0.7152, 0.0722, 0, 0.2126, 0.7152, 0.0722, 0]
 let one = spec([clip("scene1.mp4", 0, 3)])
 let layers: [[String: Any]] = [
   clip("scene3.mp4", 0, 4, ["speed": 2.0, "at": 0.5, "x": 0.7, "y": 0.35, "scale": 0.4, "rotation": 15.0, "opacity": 0.8]),
@@ -74,32 +76,11 @@ let full = spec(
     "audio": [["path": "\(dir)/music.m4a", "start": 1.0, "duration": 4.0, "volume": 0.5]],
   ])
 
-/// The same video in a bare player, to see which part gives no picture.
-@MainActor func bare(_ name: String, _ raw: [String: Any], composed: Bool) async throws {
-  let made = try await VideoComposer.compose(VideoComposer.parse(raw)!, workFolder: FileManager.default.temporaryDirectory)
-  let item = AVPlayerItem(asset: made.composition)
-  if composed { item.videoComposition = made.video }
-  let output = AVPlayerItemVideoOutput(pixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
-  item.add(output)
-  let player = AVPlayer(playerItem: item)
-  let began = Date()
-  while item.status == .unknown, Date().timeIntervalSince(began) < 8 { await wait(0.05) }
-  let ready = Date().timeIntervalSince(began)
-  let sought = await player.seek(to: CMTime(seconds: 1, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
-  var picture: CVPixelBuffer?
-  while picture == nil, Date().timeIntervalSince(began) < 8 {
-    picture = output.copyPixelBuffer(forItemTime: item.currentTime(), itemTimeForDisplay: nil)
-    await wait(0.05)
-  }
-  print(
-    "   \(name): status \(item.status.rawValue) after \(ready) s, seek \(sought), error \(item.error.map(String.init(describing:)) ?? "none"), "
-      + "picture \(color(picture, 0.5, 0.05).map(String.init(describing:)) ?? "none") after \(Date().timeIntervalSince(began)) s")
-}
-
 @MainActor func run() async throws {
-  try await bare("bare, one clip", one, composed: false)
-  try await bare("own drawing, one clip", one, composed: true)
-  try await bare("own drawing, everything", full, composed: true)
+  try await variants(one)
+  #if !os(iOS)
+    exit(0)  // The app's player needs an iPhone.
+  #endif
 
   for (name, raw, length) in [("one clip", one, 3.0), ("everything", full, 6.0)] {
     print("== \(name)")
@@ -117,6 +98,8 @@ let full = spec(
       let c = color(textures.picture, 0.5, 0.05)
       check("picture at \(t)", (c?.reduce(0, +) ?? 0) > 60, "\(c.map(String.init(describing:)) ?? "none"), first after \((took * 1000).rounded()) ms")
     }
+    // Without a picture there is nothing to play.
+    if textures.picture == nil { continue }
     _ = await call("seek", ["at": 0.0])
     let began = Date()
     let cpuBefore = cpu()
