@@ -22,10 +22,18 @@ flutter build apk --debug --target-platform android-x64 -t "integration_test/${T
 IMAGE="system-images;android-35;google_apis;x86_64"
 # Stops here if the machine has not accepted the license of one of these.
 sdkmanager "$IMAGE" emulator platform-tools < /dev/null | tail -n 15
+# The two tools look in different folders unless they are told.
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 echo no | avdmanager create avd -n check -k "$IMAGE" -d pixel_5 --force
 emulator -avd check -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > shots/emulator.log 2>&1 &
-timeout 300 adb wait-for-device
-timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2> /dev/null | tr -d "\r")" = 1 ]; do sleep 2; done'
+EMULATOR=$!
+for _ in $(seq 150); do
+  [ "$(timeout 10 adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ] && break
+  kill -0 $EMULATOR 2> /dev/null || { echo 'The emulator stopped'; tail -n 20 shots/emulator.log; exit 1; }
+  sleep 2
+done
+[ "$(timeout 10 adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { echo 'The emulator did not start in time'; tail -n 20 shots/emulator.log; exit 1; }
 adb shell mkdir -p $D
 adb push media/. $D/ > /dev/null
 adb shell chmod -R 777 $D
