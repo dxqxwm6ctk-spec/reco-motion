@@ -39,8 +39,10 @@ void main() {
 
     Future<void> wait([int ms = 1500]) => tester.pump(Duration(milliseconds: ms));
     Future<void> shot(String name) async {
+      // A slow emulator needs some seconds to show a new moment.
+      await wait(4000);
       _step('SHOT $name');
-      await wait(5000);
+      await wait(4000);
     }
 
     await MediaLibrary.init();

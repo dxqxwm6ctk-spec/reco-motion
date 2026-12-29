@@ -238,6 +238,16 @@ private class LayerVideo(path: String) : LayerPicture {
     private var inputEnded = false
     private var outputEnded = false
 
+    /** Nothing was given to the decoder since it started or was emptied. */
+    private var untouched = true
+
+    /** The decoder has given something back, so it keeps its settings when it is emptied. */
+    private var answered = false
+
+    /** The settings of the video, and which of them still have to be given again. */
+    private val settings = mutableListOf<ByteArray>()
+    private val settingsToSend = ArrayDeque<ByteArray>()
+
     init {
         try {
             surfaceTexture.setOnFrameAvailableListener({ arrived.release() }, Handler(thread.looper))
@@ -248,6 +258,10 @@ private class LayerVideo(path: String) : LayerPicture {
             extractor.selectTrack(track)
             val format = extractor.getTrackFormat(track)
             val turned = format.containsKey(MediaFormat.KEY_ROTATION) && format.getInteger(MediaFormat.KEY_ROTATION) % 180 != 0
+            for (key in listOf("csd-0", "csd-1", "csd-2")) {
+                val bytes = format.getByteBuffer(key)?.duplicate() ?: continue
+                settings.add(ByteArray(bytes.remaining()).also { bytes.get(it) })
+            }
             val ratio = format.getInteger(MediaFormat.KEY_WIDTH).toFloat() / format.getInteger(MediaFormat.KEY_HEIGHT)
             aspect = if (turned) 1 / ratio else ratio
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -281,6 +295,7 @@ private class LayerVideo(path: String) : LayerPicture {
             waiting = null
             if (bestUs > wantedUs) break
         }
+        if (best == null && shownUs == NOTHING) Log.w("LayersEffect", "No picture of a layer at $second")
         if (best != null) {
             arrived.drainPermits()
             codec.releaseOutputBuffer(best, true)
@@ -295,7 +310,15 @@ private class LayerVideo(path: String) : LayerPicture {
 
     private fun jump(codec: MediaCodec, wantedUs: Long) {
         extractor.seekTo(wantedUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-        codec.flush()
+        // Emptying a decoder before its first answer makes it forget the settings of the video.
+        if (!untouched) {
+            codec.flush()
+            if (!answered) {
+                settingsToSend.clear()
+                settingsToSend.addAll(settings)
+            }
+        }
+        untouched = true
         waiting = null
         shownUs = NOTHING
         inputEnded = false
@@ -307,6 +330,13 @@ private class LayerVideo(path: String) : LayerPicture {
         while (!inputEnded) {
             val index = codec.dequeueInputBuffer(0)
             if (index < 0) break
+            untouched = false
+            val setting = settingsToSend.removeFirstOrNull()
+            if (setting != null) {
+                codec.getInputBuffer(index)!!.put(setting)
+                codec.queueInputBuffer(index, 0, setting.size, 0, MediaCodec.BUFFER_FLAG_CODEC_CONFIG)
+                continue
+            }
             val size = extractor.readSampleData(codec.getInputBuffer(index)!!, 0)
             if (size < 0) {
                 codec.queueInputBuffer(index, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
@@ -317,6 +347,7 @@ private class LayerVideo(path: String) : LayerPicture {
             }
         }
         val index = codec.dequeueOutputBuffer(info, 5_000)
+        if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED || index >= 0) answered = true
         if (index < 0) return null
         if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputEnded = true
         if (info.size == 0) {

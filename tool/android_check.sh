@@ -57,4 +57,6 @@ done | tee shots/test.log
 RESULT=${PIPESTATUS[0]}
 adb logcat -d > shots/logcat.txt
 adb emu kill
+set -e
+if [ "$TEST" = engine ] && [ "$RESULT" = 0 ]; then bash tool/check_preview.sh shots; fi
 exit "$RESULT"

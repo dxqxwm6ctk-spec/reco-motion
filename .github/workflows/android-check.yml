@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, "feat/**"]
-    paths: ["lib/**", "android/**", "test/**", "integration_test/**", "pubspec.*", "tool/android_check.sh", ".github/workflows/android-check.yml"]
+    paths: ["lib/**", "android/**", "test/**", "integration_test/**", "pubspec.*", "tool/android_check.sh", "tool/check_preview.sh", ".github/workflows/android-check.yml"]
 
 permissions:
   contents: read
