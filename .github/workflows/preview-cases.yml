@@ -1,4 +1,4 @@
-# Runs the iPhone preview player without the app, on a simulator. Needs no secrets.
+# Runs the iPhone preview player without the app, on a Mac. Needs no secrets.
 name: Preview cases
 
 on:
@@ -12,13 +12,9 @@ permissions:
 
 jobs:
   cases:
-    strategy:
-      fail-fast: false
-      matrix:
-        on: [mac, simulator]
     runs-on: xcode-27
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # Not through a pipe: a simulator that was given up would keep it open.
-      - run: bash tool/preview_cases/run.sh ${{ matrix.on }}
+      # On the Mac, because the simulator refuses video compositions. ios-check.yml uses that one.
+      - run: bash tool/preview_cases/run.sh mac
