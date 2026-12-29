@@ -101,7 +101,8 @@ let full = spec(
         await wait(1)
         // The night of the first layer, the day of the second one, and the sunset beside them.
         let night = color(textures.picture, 0.7, 0.3) ?? [], day = color(textures.picture, 0.3, 0.62) ?? []
-        check("first layer is there", night.count == 3 && night[0] < 90 && night[2] > night[0], night)
+        // 57, 38, 89 on Android.
+        check("first layer is there, as see-through as on Android", night.count == 3 && abs(night[0] - 57) < 12 && abs(night[2] - 89) < 12, night)
         check("second layer is there", day.count == 3 && day[2] > day[0] + 40, day)
         _ = await call("seek", ["at": 5.5])
         await wait(1)

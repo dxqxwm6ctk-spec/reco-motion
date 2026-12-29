@@ -380,7 +380,9 @@ final class FrameCompositor: NSObject, AVVideoCompositing {
     kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
   ]
   private static let bt709 = CGColorSpace(name: CGColorSpace.itur_709)!
-  private let context = CIContext(options: [.cacheIntermediates: false])
+  /// Works on the colours as they are stored, not on amounts of light, so that see-through layers,
+  /// fades and filters look the same as on Android.
+  private let context = CIContext(options: [.cacheIntermediates: false, .workingColorSpace: FrameCompositor.bt709])
 
   func renderContextChanged(_ newRenderContext: AVVideoCompositionRenderContext) {}
 
@@ -433,12 +435,11 @@ final class FrameCompositor: NSObject, AVVideoCompositing {
     return image
   }
 
-  /// Rows of red, green, blue and offset, on the same (not linear) colours the preview uses.
+  /// Rows of red, green, blue and offset.
   static func color(_ image: CIImage, _ m: [Double]) -> CIImage {
     guard m.count == 12 else { return image }
     func row(_ i: Int) -> CIVector { CIVector(x: m[i * 4], y: m[i * 4 + 1], z: m[i * 4 + 2], w: 0) }
     return image
-      .applyingFilter("CILinearToSRGBToneCurve")
       .applyingFilter(
         "CIColorMatrix",
         parameters: [
@@ -446,7 +447,6 @@ final class FrameCompositor: NSObject, AVVideoCompositing {
           "inputBiasVector": CIVector(x: m[3], y: m[7], z: m[11], w: 0),
         ])
       .applyingFilter("CIColorClamp")
-      .applyingFilter("CISRGBToneCurveToLinear")
   }
 
   /// The same formulas as VideoComposer on Android.
