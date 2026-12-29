@@ -100,7 +100,7 @@ S['02-layer'] = top()+frame(318, scene('sea')+title_txt+path+f'<div class="pip s
 
 curve='''<svg class="cv" viewBox="0 0 353 150" preserveAspectRatio="none"><g stroke="#2b2b31"><path d="M0 30H353M0 75H353M0 120H353"/><path d="M88 0V150M176 0V150M264 0V150"/></g>
 <path d="M0 75C50 75 56 26 96 26S150 122 190 122S248 75 285 75H353V150H0Z" fill="#ff5d73" opacity=".13"/><path d="M0 75C50 75 56 26 96 26S150 122 190 122S248 75 285 75H353" fill="none" stroke="#ff5d73" stroke-width="3"/>
-<path d="M160 0V150" stroke="#fff" stroke-width="1.5"/></svg>'''
+<path d="M160 0V150" stroke="#f2f2f4" stroke-width="1.5"/></svg>'''
 dots=''.join(f'<u class="dt" style="left:{x/353*100}%;top:{y}px"></u>' for x,y in [(0,75),(96,26),(190,122),(285,75),(353,75)])
 pre=lambda n,p,on=0:f'<div class="pr {"on" if on else ""}"><svg viewBox="0 0 60 34"><path d="{p}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span>{n}</span></div>'
 S['03-speed'] = top()+frame(284, scene('sea')+title_txt+cap(15))+transport(c=RED)+timeline(7.4,'video',['video'],h=92)+f'''<div class="pn"><div class="pnh">{ic("close",22)}<div class="seg"><span>ثابتة</span><span class="on">منحنى</span></div>{ic("check",24,st="color:#ff5d73")}</div>
@@ -128,29 +128,39 @@ CSS=f'''@font-face{{font-family:MI;src:url("{(fl/'materialicons-regular.otf').as
 .gut{{position:absolute;left:0;width:34px;display:grid;place-items:center;background:#0e0e11;z-index:3;border-right:1px solid #232328}}
 .it{{position:absolute;border:1.5px solid;border-radius:7px;overflow:hidden}}.it em{{position:absolute;right:5px;top:50%;transform:translateY(-50%);font-style:normal;font-size:12.5px;font-weight:500;border-radius:5px;padding:0 4px;direction:rtl;white-space:nowrap;line-height:1.5;max-width:calc(100% - 12px);overflow:hidden;text-overflow:ellipsis}}.it.sel{{border-width:2.5px;overflow:visible;opacity:1!important}}.it.sel .fm{{border-radius:4px}}.it.sel::before,.it.sel::after{{content:"";position:absolute;top:-2.5px;bottom:-2.5px;width:13px;background:linear-gradient(#fff,#fff) center/2px 14px no-repeat,var(--c);z-index:2}}.it.sel::before{{left:-12px;border-radius:7px 0 0 7px}}.it.sel::after{{right:-12px;border-radius:0 7px 7px 0}}
 .it u{{position:absolute;top:calc(50% - 5px);width:10px;height:10px;background:#fff;transform:rotate(45deg);border-radius:2px;box-shadow:0 0 0 1.5px #0008;z-index:3}}
-.fm{{display:flex;height:100%;overflow:hidden}}.wv{{display:flex;align-items:center;gap:2px;height:100%;padding:0 4px}}.wv b{{width:2px;border-radius:2px;opacity:.75;flex:none}}
-.tr{{position:absolute;width:22px;height:22px;border-radius:6px;background:#f2f2f4;color:#111;display:grid;place-items:center;z-index:2}}.ph{{position:absolute;left:195.5px;top:20px;bottom:0;width:2px;background:#fff;z-index:4;border-radius:2px}}.ph::before{{content:"";position:absolute;top:-3px;left:-4px;width:10px;height:10px;border-radius:50%;background:#fff}}
+.fm+em{{color:#fff}}.fm{{display:flex;height:100%;overflow:hidden}}.wv{{display:flex;align-items:center;gap:2px;height:100%;padding:0 4px}}.wv b{{width:2px;border-radius:2px;opacity:.75;flex:none}}
+.tr{{position:absolute;width:22px;height:22px;border-radius:6px;background:#f2f2f4;color:#0a0a0c;display:grid;place-items:center;z-index:2}}.ph{{position:absolute;left:195.5px;top:20px;bottom:0;width:2px;background:#f2f2f4;z-index:4;border-radius:2px}}.ph::before{{content:"";position:absolute;top:-3px;left:-4px;width:10px;height:10px;border-radius:50%;background:#f2f2f4}}
 .add{{position:absolute;right:12px;top:69px;width:42px;height:42px;border-radius:12px;background:#f2f2f4;color:#0a0a0c;display:grid;place-items:center;z-index:5;box-shadow:0 3px 12px #000a}}
 .bar{{height:76px;display:flex;align-items:center;padding:0 6px;border-top:1px solid #1d1d22;background:#0a0a0c}}.t{{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;color:#d6d6dc;white-space:nowrap}}.t.on{{color:var(--c)}}.bk{{width:34px;height:52px;border-radius:10px;background:color-mix(in srgb,var(--c) 22%,#0a0a0c);color:var(--c);display:grid;place-items:center;margin-left:4px;flex:none}}
 .hi{{width:134px;height:5px;border-radius:5px;background:#f2f2f4;position:absolute;bottom:8px;left:calc(50% - 67px)}}
 .ins{{height:46px;display:flex;align-items:center;padding:0 14px;gap:8px;background:#151518}}.v{{flex:1;line-height:1.15}}.v small{{display:block;color:#8d8d96;font-size:11px}}.v b{{font-size:14px;font-weight:500}}.kf{{display:flex;align-items:center;gap:4px;background:{CORAL};color:#2a0f06;border-radius:9px;padding:3px 10px}}.dm{{width:11px;height:11px;border-radius:2px;background:#2a0f06;transform:rotate(45deg);margin:0 3px}}.kf small{{font-size:13px;font-weight:700}}
 .pn{{background:#151518;border-radius:18px 18px 0 0;height:320px;padding:12px 16px}}.pnh{{display:flex;justify-content:space-between;align-items:center}}.seg{{display:flex;background:#222227;border-radius:10px;padding:3px}}.seg span{{padding:3px 20px;font-size:14px;border-radius:8px;color:#a9a9b2}}.seg .on{{background:{RED};color:#24060b;font-weight:700}}.seg.pk .on{{background:{PINK};color:#2a0a1a}}
 .gr{{position:relative;height:150px;margin:12px 4px 6px;direction:ltr}}.cv{{width:100%;height:150px}}.dt{{position:absolute;width:15px;height:15px;margin:-7.5px;border-radius:50%;background:#fff;border:3.5px solid {RED}}}.yl{{position:absolute;inset:0;font-size:11px;color:#77777f}}.yl span{{position:absolute;left:4px}}.yl span:nth-child(1){{top:12px}}.yl span:nth-child(2){{top:80px}}.yl span:nth-child(3){{top:124px}}
-.gi{{display:flex;justify-content:space-between;font-size:13px;color:#a9a9b2}}.gi b{{color:#fff;font-weight:500}}.sm{{color:#ff9aa8}}.sm .ic{{vertical-align:-3px}}
+.gi{{display:flex;justify-content:space-between;font-size:13px;color:#a9a9b2}}.gi b{{color:#f2f2f4;font-weight:500}}.sm{{color:#ff9aa8}}.sm .ic{{vertical-align:-3px}}
 .prs{{display:flex;gap:8px;margin-top:8px}}.pr{{flex:1;text-align:center;font-size:12px;color:#a9a9b2}}.pr svg{{display:block;width:100%;height:36px;background:#222227;border-radius:9px;padding:5px;border:1.5px solid transparent}}.pr.on{{color:{RED}}}.pr.on svg{{border-color:{RED}}}
 .tx{{margin-top:8px;font-size:17px;line-height:1.75}}.w{{border-radius:6px;padding:0 3px}}.w.now{{background:{PINK};color:#2a0a1a;font-weight:700;padding:0 7px}}.w.cut{{color:#77777f;text-decoration:line-through}}.w.sil{{font-size:12px;background:#2a2a30;color:#a9a9b2;padding:2px 7px}}
 .acts{{display:flex;gap:8px;margin-top:8px}}.ac{{flex:1;background:#25252b;border-radius:10px;font-size:14px;display:flex;align-items:center;justify-content:center;gap:6px;height:36px}}.ac.pri{{background:{PINK};color:#2a0a1a;font-weight:700}}.ac b{{background:#0003;border-radius:6px;padding:0 7px;font-size:12px}}
-.sts{{display:flex;gap:8px;margin-top:9px}}.st{{flex:1;height:40px;border-radius:10px;background:#222227;display:grid;place-items:center;font-weight:700;font-size:17px}}.st.a{{border:1.5px solid {PINK};color:{PINK}}}.st.b{{color:#ffe14d;-webkit-text-stroke:.4px #000}}.st.c{{color:#fff;text-shadow:0 0 9px {LAV},0 0 3px {LAV}}}.st.d{{color:transparent;-webkit-text-stroke:1.1px #fff}}
+.sts{{display:flex;gap:8px;margin-top:9px}}.st{{flex:1;height:40px;border-radius:10px;background:#222228;display:grid;place-items:center;font-weight:700;font-size:17px}}.st.a{{border:1.5px solid {PINK};color:{PINK}}}.st.b{{color:#ffe14d;-webkit-text-stroke:.4px #000}}.st.c{{color:#fff;text-shadow:0 0 9px {LAV},0 0 3px {LAV}}}.st.d{{color:transparent;-webkit-text-stroke:1.1px #fff}}
 .board{{width:1800px;padding:56px 48px 60px;display:grid;grid-template-columns:repeat(4,393px);justify-content:space-between;background:#1a1a1f}}.board .s{{border-radius:46px;box-shadow:0 0 0 9px #000,0 0 0 11px #3a3a42}}.lb{{font-size:25px;font-weight:700;margin:0 8px 26px}}.lb small{{display:block;font-size:17px;font-weight:400;color:#a9a9b2}}'''
 LB={'01-overview':('الشاشة الرئيسية','كل نوع إله مسار ولون'),'02-layer':('طبقة محددة','تحريك وتدوير وحركة بين نقطتين'),'03-speed':('منحنى السرعة','اسحب النقاط أو اختار جاهز'),'04-captions':('الترجمة','احذف كلمة، بتنحذف من الفيديو')}
-page=lambda b:f'<!doctype html><meta charset=utf-8><style>{CSS}</style><body>{SCENES}{b}'
+# Other palettes: every color of the first one, swapped. The drawn scenes keep their colors.
+THEMES={
+'a-lavender':{},
+'b-navy':dict(zip('0a0a0c 0e0e11 050506 151518 1b1b1f 222227 25252b 2a2a30 1d1d22 232328 2b2b31 1a1a1f f2f2f4 d6d6dc a9a9b2 9a9aa2 8d8d96 77777f 6e6e76 b9a6ff ff5d73 ff9aa8 24060b ff8a65 2a0f06 f5a524 ff85bf 2a0a1a 6d3551 ffd9ea 3ddc97 12301f cff7e3 0c2417 7db8ff 1b3354'.split(),
+ '07111f 0a1628 040a14 0f1f36 152842 1a2f4d 1e3556 223a5d 15263f 1a2e4b 22395a 12233c f1f6fc cfdcec a3b6ce 93a7c0 869bb6 7389a5 6c829e 2fe6d0 5b8cff 9dbaff 050f2b b583ff 180632 ffc84a ff7a6b 2b0a06 5c2d35 ffe0dc a5e65a 22391c e6f8d2 14260f 5fd0ff 113a55'.split())),
+'c-light':dict(zip('0a0a0c 0e0e11 050506 151518 1b1b1f 222227 25252b 2a2a30 1d1d22 232328 2b2b31 1a1a1f f2f2f4 d6d6dc a9a9b2 9a9aa2 8d8d96 77777f 6e6e76 b9a6ff ff5d73 ff9aa8 24060b ff8a65 2a0f06 f5a524 1a1206 ff85bf 2a0a1a 6d3551 ffd9ea 3ddc97 12301f cff7e3 0c2417 7db8ff 1b3354'.split(),
+ 'ffffff f3f4f7 e3e5eb ffffff eceef3 eceef3 eceef3 e6e8ee dfe2e9 d9dce4 dcdfe7 d3d7e0 14161f 3a3f4d 5a6070 5a6070 666c7c 7c8292 6b7181 4a3aff dd2348 c21c3d ffffff df4d17 ffffff f2b01e 1c1503 d6277e ffffff f7d3e5 7d1249 0c9a60 d6f2e4 07532f c4ecd8 1c6fd4 d8e7fb'.split())),
+}
+def tint(t,x): return re.sub('#('+'|'.join(t)+')',lambda m:'#'+t[m[1]],x) if t else x
+page=lambda b,t:f'<!doctype html><meta charset=utf-8><style>{tint(t,CSS)}</style><body>{SCENES}{tint(t,b)}'
 with sync_playwright() as p:
-    b=p.chromium.launch(channel='chrome'); 
-    def shot(html,w,h,scale,out):
-        f=here/'_p.html'; f.write_text(page(html),encoding='utf8'); g=b.new_page(viewport=dict(width=w,height=h),device_scale_factor=scale); g.goto(f.as_uri()); g.evaluate('document.fonts.ready'); g.wait_for_timeout(250)
-        ov=g.evaluate("[...document.querySelectorAll('.s')].map(s=>[...s.children].filter(c=>!c.matches('.hi')).reduce((a,c)=>a+c.offsetHeight,0))"); print(out,ov)
-        g.screenshot(path=str(here/out)); g.close(); f.unlink()
-    for k,v in S.items(): shot(f'<div class="s">{v}</div>',393,852,3,k+'.png')
-    shot('<div class="board">'+''.join(f'<div><div class="lb">{LB[k][0]}<small>{LB[k][1]}</small></div><div class="s">{v}</div></div>' for k,v in S.items())+'</div>',1800,1068,1.5,'00-board.png')
+    b=p.chromium.launch(channel='chrome')
+    def shot(t,html,w,h,scale,out):
+        f=here/'_p.html'; f.write_text(page(html,t),encoding='utf8'); g=b.new_page(viewport=dict(width=w,height=h),device_scale_factor=scale); g.goto(f.as_uri()); g.evaluate('document.fonts.ready'); g.wait_for_timeout(250)
+        g.screenshot(path=str(out)); g.close(); f.unlink()
+    for name,t in THEMES.items():
+        d=here/name; d.mkdir(exist_ok=True)
+        for k,v in S.items(): shot(t,f'<div class="s">{v}</div>',393,852,3,d/(k+'.png'))
+        shot(t,'<div class="board">'+''.join(f'<div><div class="lb">{LB[k][0]}<small>{LB[k][1]}</small></div><div class="s">{v}</div></div>' for k,v in S.items())+'</div>',1800,1068,1.5,d/'00-board.png')
     b.close()
 print('missing',missing)
