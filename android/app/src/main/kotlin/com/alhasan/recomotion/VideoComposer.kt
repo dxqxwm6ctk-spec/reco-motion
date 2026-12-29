@@ -3,6 +3,8 @@ package com.alhasan.recomotion
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.C
@@ -25,6 +27,8 @@ import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import java.io.File
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Turns what Dart's RenderSpec describes into one composition: clips, layers, sound, filters,
@@ -52,7 +56,7 @@ class VideoComposer(private val spec: Map<String, Any>, private val preview: Boo
 
         // The pictures of the layers are drawn by LayersEffect; here is only their sound.
         val sequences = mutableListOf(main.build())
-        list("layers").filter { it["image"] != true && seconds(it, "volume") > 0 }.mapTo(sequences) { layerSound(it) }
+        list("layers").filter { it["image"] != true && seconds(it, "volume") > 0 && hasSound(it["path"] as String) }.mapTo(sequences) { layerSound(it) }
         list("audio").mapTo(sequences) { audioSequence(it) }
 
         val builder = Composition.Builder(sequences)
@@ -70,6 +74,19 @@ class VideoComposer(private val spec: Map<String, Any>, private val preview: Boo
         if (overlays.isNotEmpty()) effects.add(OverlayEffect(listOf(TimedOverlay(overlays, width, height))))
         if (effects.isNotEmpty()) builder.setEffects(Effects(emptyList(), effects))
         return builder.build()
+    }
+
+    /** A sequence of only sound fails when the file has none. */
+    private fun hasSound(path: String): Boolean = soundOf.getOrPut(path) {
+        val file = MediaExtractor()
+        try {
+            file.setDataSource(path)
+            (0 until file.trackCount).any { file.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true }
+        } catch (_: IOException) {
+            false
+        } finally {
+            file.release()
+        }
     }
 
     private fun layerSound(layer: Map<String, Any>): EditedMediaItemSequence {
@@ -216,6 +233,11 @@ class VideoComposer(private val spec: Map<String, Any>, private val preview: Boo
                     .build(),
             )
             .build()
+
+    private companion object {
+        /** Files in the app's folder never change, so each one is opened once. */
+        val soundOf = ConcurrentHashMap<String, Boolean>()
+    }
 }
 
 /** Shows the right full-frame text image for each moment of the video. */

@@ -8,7 +8,11 @@ export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/c
 sudo chmod 666 /dev/kvm
 command -v ffmpeg > /dev/null || { sudo apt-get update -q; sudo apt-get install -yq ffmpeg > /dev/null; }
 
-cp store/design/media/* media/
+cp store/design/media/*.m4a media/
+# Smaller, because the machine has no video chip and would only show how slow it is.
+for f in store/design/media/scene*.mp4; do
+  ffmpeg -v error -y -i "$f" -vf scale=540:960 -g 30 -c:v libx264 -pix_fmt yuv420p "media/$(basename "$f")"
+done
 ffmpeg -v error -y -f lavfi -i color=red:s=720x1280:r=30:d=3 -f lavfi -i sine=440:d=3 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest media/a.mp4
 ffmpeg -v error -y -f lavfi -i color=blue:s=1280x720:r=30:d=3 -c:v libx264 -pix_fmt yuv420p media/b.mp4
 ffmpeg -v error -y -f lavfi -i sine=880:d=10 -c:a aac media/m.m4a
@@ -37,12 +41,13 @@ done
 adb shell mkdir -p $D
 adb push media/. $D/ > /dev/null
 adb shell chmod -R 777 $D
-adb install -r -g build/app/outputs/flutter-apk/app-debug.apk
 adb logcat -c || true
+# The test installs the app itself, so the microphone can only be allowed after that.
+(until adb shell pm grant com.alhasan.recomotion android.permission.RECORD_AUDIO > /dev/null 2>&1; do sleep 1; done) &
 
 # The screenshots are taken from the lines the test prints.
 set +e
-timeout 1200 flutter test "integration_test/${TEST}_test.dart" -d emulator-5554 $ARGS 2>&1 | while IFS= read -r line; do
+timeout 1200 flutter test -r expanded "integration_test/${TEST}_test.dart" -d emulator-5554 $ARGS 2>&1 | while IFS= read -r line; do
   echo "$line"
   case "$line" in
     *"ENGINE FILE "*) adb exec-out run-as com.alhasan.recomotion cat "${line##*ENGINE FILE }" < /dev/null > shots/export.mp4 ;;

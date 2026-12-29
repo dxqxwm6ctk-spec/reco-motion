@@ -114,6 +114,8 @@ class PreviewPlayer(
             nextSeek = ms
         } else {
             nextSeek = null
+            // Makes many seeks in a row quicker. Playing turns it off again.
+            if (!player.playWhenReady) player.isScrubbingModeEnabled = true
             player.seekTo(ms)
         }
     }
@@ -174,6 +176,8 @@ class PreviewPlayer(
     private fun close() {
         loaded = false
         nextSeek = null
+        // A slow phone reports a timeout here, and nobody needs to hear about a closed player.
+        player?.removeListener(this)
         player?.release()
         player = null
         surface = null
